@@ -1,0 +1,4102 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi Interaktif Mekanika Fluida</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & PALET WARNA SEMANTIK KONTRAS TINGGI
+       ========================================================================= */
+    :root {
+      --bg-page: #FDFBF2;         /* Putih hangat kekuningan */
+      --bg-panel: #FAF6E8;        /* Krem gading panel kontrol & konsep */
+      --bg-canvas: #FFFDF7;       /* Putih kekuningan cerah kanvas */
+      --bg-chip: #F4EED9;         /* Latar sub-elemen hangat */
+      --border-panel: #C9C1A6;    /* Garis batas panel rapat presisi */
+      --border-soft: #DCD4B8;     /* Garis batas komponen dalam */
+      --grid-soft: #EFEAD8;       /* Garis grid tipis kanvas */
+
+      --text-primary: #0B0F19;    /* Hitam pekat kontras tinggi */
+      --text-secondary: #111827;  /* Hitam pekat sekunder tanpa pudar */
+
+      /* Kode Warna Semantik Konsisten */
+      --sem-blue: #1D63B8;        /* Fluida / Kecepatan Tinggi / Tekanan Rendah */
+      --sem-teal: #0F766E;        /* Kondisi Setimbang P0 / Netral */
+      --sem-red: #C83E2B;         /* Tekanan Tinggi / Gaya Berat & Beban / Downforce */
+      --sem-green: #18794E;       /* Gaya Apung / Gaya Angkat / Gaya Keluaran */
+      --sem-amber: #C26705;       /* Sorotan Elemen Pias / Referensi Energi & Tekanan */
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.46;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================================
+       2. LAYOUT UTAMA 4 BLOK RAPAT (100VH VIEWPORT-LOCKED GRID TANPA CELAH)
+       ========================================================================= */
+    .app-shell {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 0;
+      background-color: var(--bg-page);
+    }
+
+    /* BLOK 1: BAGIAN ATAS (HEADER + 5 TAB UTAMA + SUB-MENU) */
+    .top-block {
+      grid-row: 1;
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-panel);
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      z-index: 20;
+    }
+
+    .header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background-color: var(--sem-blue);
+      color: #FFFDF7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .semantic-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Bar 5 Tab Utama Modul (Rapat Tanpa Celah) */
+    .main-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0;
+      border-bottom: 1px solid var(--border-soft);
+      background-color: var(--bg-page);
+    }
+
+    .main-tab-btn {
+      background-color: var(--bg-page);
+      border: none;
+      border-right: 1px solid var(--border-soft);
+      color: var(--text-primary);
+      padding: 7px 8px;
+      font-size: 0.77rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .main-tab-btn:last-child {
+      border-right: none;
+    }
+
+    .main-tab-btn:hover {
+      background-color: #EFE8D1;
+    }
+
+    .main-tab-btn.active {
+      background-color: var(--text-primary);
+      color: #FFFDF7;
+    }
+
+    /* Bar Sub-Menu Modul (Muncul saat Tab 1 atau Tab 5 aktif) */
+    .submenu-strip {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 0;
+      background-color: var(--bg-panel);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .submenu-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .submenu-strip.hidden {
+      display: none;
+    }
+
+    .sub-pill-btn {
+      flex: 1 1 0;
+      min-width: 130px;
+      padding: 6px 10px;
+      border: none;
+      border-right: 1px solid var(--border-soft);
+      background-color: var(--bg-panel);
+      color: var(--text-primary);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .sub-pill-btn:last-child {
+      border-right: none;
+    }
+
+    .sub-pill-btn:hover {
+      background-color: #EFE8D1;
+    }
+
+    .sub-pill-btn.active {
+      background-color: var(--sem-blue);
+      color: #FFFDF7;
+    }
+
+    /* BARIS KONTEN UTAMA (3 KOLOM RAPAT: KIRI | TENGAH | KANAN) */
+    .workspace-grid {
+      grid-row: 2;
+      min-height: 0;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: 280px 1fr 330px;
+      gap: 0;
+      height: 100%;
+      width: 100%;
+    }
+
+    /* BLOK 2: PANEL KIRI (KONTROL ANIMASI & TELEMETRI REAL-TIME) */
+    .left-panel {
+      height: 100%;
+      overflow-y: auto;
+      border-right: 1px solid var(--border-panel);
+      padding: 10px 12px;
+      background-color: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-panel);
+    }
+
+    .panel-section-title h2 {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .action-mini-group {
+      display: flex;
+      gap: 4px;
+    }
+
+    .mini-btn {
+      padding: 4px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border-panel);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      border-color: var(--text-primary);
+      background-color: #EFE8D1;
+    }
+
+    .ctrl-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-soft);
+      border-radius: 7px;
+      padding: 7px 9px;
+    }
+
+    .ctrl-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #D5CCB0;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+      margin-top: 2px;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--sem-amber);
+      border: 2px solid #FFFDF7;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--sem-amber);
+      border: 2px solid #FFFDF7;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+
+    select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border-panel);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .btn-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .ctrl-btn {
+      padding: 6px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border-panel);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .ctrl-btn:hover {
+      border-color: var(--text-primary);
+    }
+
+    .ctrl-btn.active-blue {
+      background-color: var(--sem-blue);
+      border-color: var(--sem-blue);
+      color: #FFFDF7;
+    }
+
+    .ctrl-btn.active-teal {
+      background-color: var(--sem-teal);
+      border-color: var(--sem-teal);
+      color: #FFFDF7;
+    }
+
+    .ctrl-btn.active-green {
+      background-color: var(--sem-green);
+      border-color: var(--sem-green);
+      color: #FFFDF7;
+    }
+
+    .ctrl-btn.active-red {
+      background-color: var(--sem-red);
+      border-color: var(--sem-red);
+      color: #FFFDF7;
+    }
+
+    .ctrl-btn.active-amber {
+      background-color: var(--sem-amber);
+      border-color: var(--sem-amber);
+      color: #FFFDF7;
+    }
+
+    .toggle-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-soft);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .toggle-box input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--sem-amber);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Kotak Pembacaan Telemetri Real-Time di Panel Kiri */
+    .telemetry-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-panel);
+    }
+
+    .telemetry-box-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 5px;
+    }
+
+    .telemetry-chip {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-soft);
+      border-left: 3.5px solid var(--sem-blue);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+
+    .telemetry-label {
+      font-size: 0.71rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .telemetry-value {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-top: 1px;
+    }
+
+    /* BLOK 3: PANEL TENGAH (KANVAS SIMULASI 2D FULL-AREA) */
+    .center-panel {
+      height: 100%;
+      width: 100%;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      position: relative;
+    }
+
+    #simCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background-color: var(--bg-canvas);
+      touch-action: none;
+    }
+
+    /* BLOK 4: PANEL KANAN (PENJELASAN KONSEP & TAMPILAN TERKAIT - MODE SCROLL) */
+    .right-panel {
+      height: 100%;
+      overflow-y: auto;
+      border-left: 1px solid var(--border-panel);
+      padding: 12px 14px;
+      background-color: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .concept-card {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .concept-card.overview-border {
+      border-left: 4px solid var(--sem-blue);
+    }
+
+    .concept-card.formula-border {
+      border-left: 4px solid var(--sem-green);
+    }
+
+    .concept-card.misconception-border {
+      border-left: 4px solid var(--sem-red);
+    }
+
+    .concept-card h3 {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .concept-tag {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-size: 0.69rem;
+      font-weight: 800;
+    }
+
+    .concept-card p {
+      font-size: 0.80rem;
+      color: var(--text-secondary);
+      line-height: 1.52;
+    }
+
+    /* NOTASI MATEMATIKA HTML/CSS MURNI (TANPA LATEX MENTAH) */
+    .math-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      padding: 7px 9px;
+      margin-bottom: 7px;
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 2px;
+      font-size: 0.9em;
+      line-height: 1.12;
+    }
+
+    .frac > .num {
+      padding: 0 3px 2px 3px;
+      border-bottom: 1.5px solid var(--text-primary);
+      text-align: center;
+    }
+
+    .frac > .den {
+      padding: 2px 3px 0 3px;
+      text-align: center;
+    }
+
+    .sqrt {
+      display: inline-flex;
+      align-items: baseline;
+      vertical-align: middle;
+    }
+
+    .sqrt::before {
+      content: "√";
+      font-size: 1.1em;
+      margin-right: 1px;
+    }
+
+    .sqrt > .radicand {
+      border-top: 1.4px solid var(--text-primary);
+      padding: 1px 2px 0 2px;
+    }
+
+    .int-sym {
+      display: inline-flex;
+      align-items: center;
+      font-size: 1.24em;
+      margin-right: 2px;
+    }
+
+    .int-limits {
+      display: inline-flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 0.65em;
+      line-height: 1.05;
+      margin-right: 2px;
+    }
+
+    /* =========================================================================
+       3. RESPONSIVITAS ADAPTIF UNTUK TABLET & LAYAR PONSEL SEMPIT
+       ========================================================================= */
+    @media (max-width: 1024px) {
+      .workspace-grid {
+        grid-template-columns: 245px 1fr 275px;
+      }
+      .semantic-legend {
+        display: none;
+      }
+    }
+
+    @media (max-width: 768px) {
+      html, body, .app-shell {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+      .main-tabs {
+        display: flex;
+        overflow-x: auto;
+      }
+      .main-tab-btn {
+        flex-shrink: 0;
+      }
+      .workspace-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: 340px auto auto;
+        height: auto;
+      }
+      .center-panel {
+        grid-row: 1;
+        height: 340px;
+        border-bottom: 1px solid var(--border-panel);
+      }
+      .left-panel {
+        grid-row: 2;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border-panel);
+      }
+      .right-panel {
+        grid-row: 3;
+        height: auto;
+        border-left: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- BLOK 1: BAGIAN ATAS (HEADER + 5 TAB UTAMA + SUB-MENU MODUL) -->
+    <header class="top-block">
+      <div class="header-bar">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <path d="M2 7c3-2 6 2 9 0s6-2 9 0M2 12c3-2 6 2 9 0s6-2 9 0M2 17c3-2 6 2 9 0s6-2 9 0" />
+            </svg>
+          </div>
+          <h1>Simulasi Interaktif Mekanika Fluida</h1>
+        </div>
+
+        <div class="semantic-legend" aria-label="Kode Warna Semantik">
+          <span class="legend-item"><span class="dot" style="background:#1D63B8"></span>Fluida / v Cepat / P Rendah</span>
+          <span class="legend-item"><span class="dot" style="background:#C83E2B"></span>P Tinggi / Berat / Downforce</span>
+          <span class="legend-item"><span class="dot" style="background:#18794E"></span>Gaya Apung / Lift / F₂</span>
+          <span class="legend-item"><span class="dot" style="background:#C26705"></span>Sorotan Pias / Referensi Energi</span>
+        </div>
+      </div>
+
+      <!-- 5 Tab Utama Modul -->
+      <nav class="main-tabs" role="tablist">
+        <button id="main-tab-0" class="main-tab-btn active" onclick="selectMainTab(0)">1. Tekanan Hidrostatik &amp; Manometer</button>
+        <button id="main-tab-1" class="main-tab-btn" onclick="selectMainTab(1)">2. Hukum Pascal</button>
+        <button id="main-tab-2" class="main-tab-btn" onclick="selectMainTab(2)">3. Hukum Archimedes</button>
+        <button id="main-tab-3" class="main-tab-btn" onclick="selectMainTab(3)">4. Persamaan Kontinuitas</button>
+        <button id="main-tab-4" class="main-tab-btn" onclick="selectMainTab(4)">5. Hukum Bernoulli &amp; Aplikasinya</button>
+      </nav>
+
+      <!-- Bar Sub-Menu Modul (Aktif pada Tab 1 dan Tab 5) -->
+      <div id="submenuStrip" class="submenu-strip"></div>
+    </header>
+
+    <!-- BARIS KONTEN UTAMA 3 KOLOM RAPAT -->
+    <div class="workspace-grid">
+      <!-- BLOK 2: PANEL KIRI (KONTROL ANIMASI & TELEMETRI REAL-TIME) -->
+      <aside id="leftPanel" class="left-panel"></aside>
+
+      <!-- BLOK 3: PANEL TENGAH (KANVAS SIMULASI 2D FULL-AREA) -->
+      <main id="centerPanel" class="center-panel">
+        <canvas id="simCanvas"></canvas>
+      </main>
+
+      <!-- BLOK 4: PANEL KANAN (PENJELASAN KONSEP & TAMPILAN TERKAIT - SCROLL) -->
+      <aside id="rightPanel" class="right-panel"></aside>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONSTANTA FISIKA & STATE GLOBAL SIMULASI
+    // =========================================================================
+    const G = 9.80;            // Percepatan gravitasi (m/s²)
+    const P0_ATM = 101300;     // Tekanan atmosfer standar (Pa = 101,3 kPa)
+    const RHO_UDARA = 1.225;   // Massa jenis udara permukaan laut (kg/m³)
+
+    const state = {
+      mainTab: 0,
+      paused: false,
+      lastTime: 0,
+      elapsed: 0,
+
+      // TAB 1: TEKANAN HIDROSTATIK, MANOMETER & BAROMETER, GAYA BENDUNGAN
+      t1: {
+        sub: 'hydrostatic',    // 'hydrostatic' | 'manometer' | 'dam'
+        // 1A: Tekanan Hidrostatik
+        hViewMode: 'parcel',   // 'parcel' | 'paradox'
+        hDepth: 4.5,           // m (0.0 - 10.0)
+        hRho: 1000,            // kg/m³
+        hFluidName: 'Air Tawar',
+        hHasAtm: true,         // true = 101.3 kPa, false = 0 kPa
+        draggingDepth: false,
+
+        // 1B: Manometer & Barometer
+        mDevice: 'manometer',  // 'manometer' | 'barometer'
+        mPgas: 114.0,          // kPa (85.0 - 135.0)
+        mFluidRho: 13600,      // kg/m³
+        mFluidName: 'Raksa',
+        bPatm: 101.3,          // kPa (70.0 - 105.0)
+        bFluidRho: 13600,      // 13600 (Raksa) | 1000 (Air Tawar)
+
+        // 1C: Gaya pada Bendungan
+        dHeight: 12.0,         // H (2.0 - 20.0 m)
+        dWidth: 25.0,          // w (5.0 - 50.0 m)
+        dRho: 1000,            // kg/m³
+        dFluidName: 'Air Tawar',
+        dSliceY: 4.0,          // y dari dasar (0.0 - H)
+        dTrapezoid: true,      // true = Dinding Trapesium, false = Dinding Seragam
+        draggingSlice: false
+      },
+
+      // TAB 2: HUKUM PASCAL
+      t2: {
+        F1: 450,               // N (100 - 2000)
+        r1: 4.0,               // cm (2.0 - 10.0)
+        r2: 16.0,              // cm (10.0 - 30.0)
+        dx1Max: 24,            // cm (5 - 40)
+        progress: 0.65,
+        targetProgress: 0.65,
+        pulse: 0
+      },
+
+      // TAB 3: HUKUM ARCHIMEDES
+      t3: {
+        mode: 'free',          // 'free' | 'crown' | 'iceberg'
+        rhoObj: 650,           // kg/m³ (200 - 2700)
+        volLiters: 3.0,        // L (1.0 - 5.0)
+        rhoFluid: 1000,        // kg/m³
+        fluidName: 'Air Tawar',
+        blockY: null,
+        crownType: 'fake',     // 'pure' (19300) | 'fake' (7840) | 'silver' (10500)
+        crownSubmerged: true,
+        crownAnim: 1.0,
+        iceBergFluid: 1030     // 1030 Air Laut | 1000 Air Tawar
+      },
+
+      // TAB 4: PERSAMAAN KONTINUITAS
+      t4: {
+        mode: 'pipe',          // 'pipe' | 'hose'
+        Q: 40,                 // L/s (10 - 100)
+        D1: 18,                // cm (12 - 24)
+        D2: 9,                 // cm (5 - 12)
+        hoseY0: 1.2,           // m (0.5 - 2.5)
+        hoseQ: 0.50,           // L/s (0.20 - 1.20)
+        hoseNozzleD: 0.80,     // cm (0.50 - 1.60)
+        particles: [],
+        slugPhase: 0
+      },
+
+      // TAB 5: HUKUM BERNOULLI & APLIKASINYA
+      t5: {
+        sub: 'venturi',        // 'venturi' | 'torricelli' | 'aircraft' | 'f1_front' | 'f1_rear'
+        // 5A Venturi
+        v1: 2.2,               // m/s (1.0 - 4.5)
+        areaRatio: 0.40,       // A2/A1 (0.25 - 0.70)
+        vRho: 1000,
+        // 5B Torricelli
+        tankH: 4.0,            // y2 (2.5 - 5.0 m)
+        holeY1: 2.0,           // y1 (0.3 - tankH - 0.3 m)
+        pressurized: false,    // false = Terbuka (P0), true = Bertekanan (P > P0)
+        tankP: 130.0,          // kPa (105 - 160 kPa)
+        draggingHole: false,
+        // 5C Sayap Pesawat
+        planeSpeed: 220,       // km/jam
+        aoa: 6,                // derajat (-4 sampai +20)
+        // 5D Sayap Depan F1
+        f1FrontSpeed: 260,     // km/jam
+        frontFlap: 22,         // derajat (10 - 34)
+        // 5E Sayap Belakang F1 (DRS)
+        f1RearSpeed: 290,      // km/jam
+        drsOpen: false
+      }
+    };
+
+    // Inisialisasi partikel aliran
+    for (let i = 0; i < 65; i++) {
+      state.t4.particles.push({
+        x: Math.random(),
+        lane: (Math.random() - 0.5) * 1.68
+      });
+    }
+
+    // =========================================================================
+    // 2. UTILITAS KANVAS HiDPI & PEMBANTU GAMBAR KONTRAS TINGGI
+    // =========================================================================
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    let cw = 760;
+    let ch = 520;
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      cw = Math.max(280, rect.width);
+      ch = Math.max(260, rect.height);
+      canvas.width = Math.floor(cw * dpr);
+      canvas.height = Math.floor(ch * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    const ro = new ResizeObserver(resizeCanvas);
+    ro.observe(canvas.parentElement);
+    window.addEventListener('resize', resizeCanvas);
+
+    function fmt(val, dec = 2) {
+      return Number(val).toLocaleString('id-ID', {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
+      });
+    }
+
+    // Pita Status Atas Kanvas (y = 8px hingga y = 40px)
+    function drawCanvasTopBanner(items) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(250, 246, 232, 0.96)';
+      ctx.strokeStyle = '#C9C1A6';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(10, 8, cw - 20, 30, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '700 11.2px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textBaseline = 'middle';
+
+      const step = (cw - 28) / items.length;
+      items.forEach((item, idx) => {
+        const x = 18 + idx * step;
+        ctx.fillStyle = item.color || '#0B0F19';
+        ctx.beginPath();
+        ctx.arc(x + 4, 23, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0B0F19';
+        ctx.textAlign = 'left';
+        ctx.fillText(item.text, x + 13, 23);
+      });
+      ctx.restore();
+    }
+
+    // Kotak Label Pill Berlatar Belakang Terang & Teks Hitam Pekat / Semantik Tajam
+    function drawLabelPill(text, x, y, opts = {}) {
+      const {
+        bg = 'rgba(255, 253, 247, 0.96)',
+        border = '#C9C1A6',
+        color = '#0B0F19',
+        align = 'center',
+        font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+      } = opts;
+
+      ctx.save();
+      ctx.font = font;
+      const w = ctx.measureText(text).width + 12;
+      const h = 20;
+
+      let rx = x;
+      if (align === 'center') rx = x - w / 2;
+      else if (align === 'right') rx = x - w;
+
+      rx = Math.max(8, Math.min(cw - w - 8, rx));
+      const ry = Math.max(44, Math.min(ch - h - 6, y - h / 2));
+
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, w, h, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, rx + 6, ry + h / 2 + 0.5);
+      ctx.restore();
+    }
+
+    // Gambar Panah Vektor
+    function drawArrow(x1, y1, x2, y2, color, width = 3, head = 9) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 3) return;
+      const ang = Math.atan2(dy, dx);
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2 - Math.cos(ang) * (head * 0.65), y2 - Math.sin(ang) * (head * 0.65));
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - head * Math.cos(ang - Math.PI / 6), y2 - head * Math.sin(ang - Math.PI / 6));
+      ctx.lineTo(x2 - head * Math.cos(ang + Math.PI / 6), y2 - head * Math.sin(ang + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 3. NAVIGASI TAB, RESET, JEDA & PEMBANGUNAN UI 4 BLOK
+    // =========================================================================
+    function selectMainTab(idx) {
+      state.mainTab = idx;
+      for (let i = 0; i < 5; i++) {
+        document.getElementById(`main-tab-${i}`).classList.toggle('active', i === idx);
+      }
+      renderUI();
+    }
+
+    function togglePause() {
+      state.paused = !state.paused;
+      const btn = document.getElementById('btn-play-pause');
+      if (btn) btn.textContent = state.paused ? '▶ Lanjut' : '⏸ Jeda';
+    }
+
+    function resetCurrentModule() {
+      if (state.mainTab === 0) {
+        if (state.t1.sub === 'hydrostatic') {
+          state.t1.hViewMode = 'parcel';
+          state.t1.hDepth = 4.5;
+          state.t1.hRho = 1000;
+          state.t1.hFluidName = 'Air Tawar';
+          state.t1.hHasAtm = true;
+        } else if (state.t1.sub === 'manometer') {
+          state.t1.mPgas = 114.0;
+          state.t1.mFluidRho = 13600;
+          state.t1.mFluidName = 'Raksa';
+          state.t1.bPatm = 101.3;
+          state.t1.bFluidRho = 13600;
+        } else {
+          state.t1.dHeight = 12.0;
+          state.t1.dWidth = 25.0;
+          state.t1.dRho = 1000;
+          state.t1.dFluidName = 'Air Tawar';
+          state.t1.dSliceY = 4.0;
+          state.t1.dTrapezoid = true;
+        }
+      } else if (state.mainTab === 1) {
+        state.t2.F1 = 450;
+        state.t2.r1 = 4.0;
+        state.t2.r2 = 16.0;
+        state.t2.dx1Max = 24;
+        state.t2.targetProgress = 0.65;
+      } else if (state.mainTab === 2) {
+        state.t3.rhoObj = 650;
+        state.t3.volLiters = 3.0;
+        state.t3.rhoFluid = 1000;
+        state.t3.fluidName = 'Air Tawar';
+        state.t3.blockY = 64;
+        state.t3.crownType = 'fake';
+        state.t3.crownSubmerged = true;
+        state.t3.iceBergFluid = 1030;
+      } else if (state.mainTab === 3) {
+        state.t4.Q = 40;
+        state.t4.D1 = 18;
+        state.t4.D2 = 9;
+        state.t4.hoseQ = 0.50;
+        state.t4.hoseNozzleD = 0.80;
+        state.t4.hoseY0 = 1.2;
+      } else {
+        state.t5.v1 = 2.2;
+        state.t5.areaRatio = 0.40;
+        state.t5.vRho = 1000;
+        state.t5.tankH = 4.0;
+        state.t5.holeY1 = 2.0;
+        state.t5.pressurized = false;
+        state.t5.tankP = 130.0;
+        state.t5.planeSpeed = 220;
+        state.t5.aoa = 6;
+        state.t5.f1FrontSpeed = 260;
+        state.t5.frontFlap = 22;
+        state.t5.f1RearSpeed = 290;
+        state.t5.drsOpen = false;
+      }
+      renderUI();
+    }
+
+    function updateManometerPresetButtons() {
+      const p = state.t1.mPgas;
+      const bVac = document.getElementById('btn-mano-vac');
+      const bEq = document.getElementById('btn-mano-eq');
+      const bHigh = document.getElementById('btn-mano-high');
+      if (!bVac || !bEq || !bHigh) return;
+
+      bVac.className = 'ctrl-btn' + (p < 100.8 ? ' active-blue' : '');
+      bEq.className = 'ctrl-btn' + (Math.abs(p - 101.3) <= 0.5 ? ' active-teal' : '');
+      bHigh.className = 'ctrl-btn' + (p > 101.8 ? ' active-red' : '');
+    }
+
+    function renderUI() {
+      const subStrip = document.getElementById('submenuStrip');
+      const leftEl = document.getElementById('leftPanel');
+      const rightEl = document.getElementById('rightPanel');
+
+      const pauseLabel = state.paused ? '▶ Lanjut' : '⏸ Jeda';
+
+      if (state.mainTab === 0) {
+        // =====================================================================
+        // TAB 1: TEKANAN HIDROSTATIK & MANOMETER (3 SUB-MENU TERPISAH)
+        // =====================================================================
+        subStrip.classList.remove('hidden');
+        const sub = state.t1.sub;
+        subStrip.innerHTML = `
+          <button class="sub-pill-btn ${sub === 'hydrostatic' ? 'active' : ''}" onclick="state.t1.sub='hydrostatic'; renderUI();">1A. Tekanan Hidrostatik</button>
+          <button class="sub-pill-btn ${sub === 'manometer' ? 'active' : ''}" onclick="state.t1.sub='manometer'; renderUI();">1B. Manometer &amp; Barometer</button>
+          <button class="sub-pill-btn ${sub === 'dam' ? 'active' : ''}" onclick="state.t1.sub='dam'; renderUI();">1C. Gaya pada Bendungan</button>
+        `;
+
+        if (sub === 'hydrostatic') {
+          leftEl.innerHTML = `
+            <div class="panel-section-title">
+              <h2>Kontrol Simulasi</h2>
+              <div class="action-mini-group">
+                <button id="btn-play-pause" class="mini-btn" onclick="togglePause()">${pauseLabel}</button>
+                <button class="mini-btn" onclick="resetCurrentModule()">Reset</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <span class="ctrl-label-row">Mode Tampilan Visual</span>
+              <div class="btn-grid">
+                <button class="ctrl-btn ${state.t1.hViewMode === 'parcel' ? 'active-blue' : ''}" onclick="state.t1.hViewMode='parcel'; renderUI();">Parsel &amp; Grafik P(h)</button>
+                <button class="ctrl-btn ${state.t1.hViewMode === 'paradox' ? 'active-blue' : ''}" onclick="state.t1.hViewMode='paradox'; renderUI();">Paradoks Hidrostatik</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-amber)">Kedalaman Vertikal (h)</span>
+                <span id="lbl-t1-depth" class="mono" style="color:var(--sem-amber)">${fmt(state.t1.hDepth, 2)} m</span>
+              </div>
+              <input type="range" min="0" max="10" step="0.1" value="${state.t1.hDepth}" oninput="state.t1.hDepth=parseFloat(this.value); document.getElementById('lbl-t1-depth').textContent=fmt(state.t1.hDepth,2)+' m';" />
+            </div>
+
+            <div class="ctrl-group">
+              <label class="ctrl-label-row" for="sel-t1-hfluid">Jenis Fluida (ρ)</label>
+              <select id="sel-t1-hfluid" onchange="setT1HFluid(this.value)">
+                <option value="1000|Air Tawar" ${state.t1.hRho === 1000 ? 'selected' : ''}>Air Tawar (ρ = 1.000 kg/m³)</option>
+                <option value="1030|Air Laut" ${state.t1.hRho === 1030 ? 'selected' : ''}>Air Laut (ρ = 1.030 kg/m³)</option>
+                <option value="806|Etil Alkohol" ${state.t1.hRho === 806 ? 'selected' : ''}>Etil Alkohol (ρ = 806 kg/m³)</option>
+                <option value="1260|Gliserin" ${state.t1.hRho === 1260 ? 'selected' : ''}>Gliserin (ρ = 1.260 kg/m³)</option>
+                <option value="13600|Raksa" ${state.t1.hRho === 13600 ? 'selected' : ''}>Raksa (ρ = 13.600 kg/m³)</option>
+              </select>
+            </div>
+
+            <label class="toggle-box">
+              <span>Tekanan Permukaan P₀ (101,3 kPa)</span>
+              <input type="checkbox" ${state.t1.hHasAtm ? 'checked' : ''} onchange="state.t1.hHasAtm=this.checked" />
+            </label>
+
+            <div class="telemetry-box">
+              <div class="telemetry-box-title">Telemetri Real-Time</div>
+              <div id="telemetryStrip" class="telemetry-grid"></div>
+            </div>
+          `;
+
+          rightEl.innerHTML = `
+            <article class="concept-card overview-border">
+              <h3><span class="concept-tag" style="background:#C2670522;color:#C26705;">Statika Fluida</span> Gambaran Umum Konsep</h3>
+              <p>
+                Fluida diam memberikan tekanan tegak lurus ke segala arah akibat berat kolom fluida di atasnya. Tekanan mutlak pada kedalaman <i>h</i> bertambah secara linear terhadap kedalaman sesuai <i>P</i> = <i>P</i><sub>0</sub> + <i>ρ</i>·<i>g</i>·<i>h</i>, dan hanya bergantung pada massa jenis fluida serta kedalaman vertikal, bukan bentuk wadahnya.
+              </p>
+            </article>
+
+            <article class="concept-card formula-border">
+              <h3>Persamaan Matematis</h3>
+              <div class="math-box">
+                <span><i>P</i> = <i>P</i><sub>0</sub> + <i>ρ</i> · <i>g</i> · <i>h</i></span>
+              </div>
+              <div class="math-box">
+                <span><i>P</i><sub>gauge</sub> = <i>P</i> − <i>P</i><sub>0</sub> = <i>ρ</i> · <i>g</i> · <i>h</i></span>
+              </div>
+              <div class="math-box">
+                <span>∑<i>F</i><sub>y</sub> = <i>P</i>·<i>A</i> − <i>P</i><sub>0</sub>·<i>A</i> − <i>ρ</i>·<i>A</i>·<i>h</i>·<i>g</i> = 0</span>
+              </div>
+              <p>
+                <strong>Keterangan:</strong> <i>P</i> = tekanan mutlak (Pa), <i>P</i><sub>0</sub> = tekanan permukaan/atmosfer (101,3 kPa), <i>P</i><sub>gauge</sub> = tekanan hidrostatik terukur (Pa), <i>ρ</i> = massa jenis fluida (kg/m³), <i>g</i> = 9,80 m/s², dan <i>h</i> = kedalaman vertikal (m).
+              </p>
+            </article>
+
+            <article class="concept-card misconception-border">
+              <h3>Pencegahan Miskonsepsi</h3>
+              <p>
+                <strong>Miskonsepsi Umum:</strong> Wadah yang lebih lebar atau menampung volume air lebih banyak menghasilkan tekanan lebih besar pada dasarnya, serta tekanan terukur dianggap sama dengan tekanan mutlak.
+                <br><br>
+                <strong>Fakta Fisis:</strong> Tekanan mutlak <i>P</i> menyertakan tekanan atmosfer <i>P</i><sub>0</sub> di atas permukaan, sedangkan tekanan terukur (<i>P</i><sub>gauge</sub> = <i>ρgh</i>) hanya mengukur selisih tekanan akibat kolom fluida. Pada kedalaman vertikal <i>h</i> yang sama dalam fluida homogen terhubung, tekanan di dasar ketiga bejana selalu sama besar (<i>P</i><sub>1</sub> = <i>P</i><sub>2</sub> = <i>P</i><sub>3</sub>).
+              </p>
+            </article>
+          `;
+        } else if (sub === 'manometer') {
+          const dev = state.t1.mDevice;
+          const p = state.t1.mPgas;
+          let deviceControls = '';
+
+          if (dev === 'manometer') {
+            deviceControls = `
+              <div class="ctrl-group">
+                <div class="ctrl-label-row">
+                  <span style="color:var(--sem-red)">Tekanan Gas Ruang (P<sub>gas</sub>)</span>
+                  <span id="lbl-t1-pgas" class="mono" style="color:var(--sem-red)">${fmt(p, 1)} kPa</span>
+                </div>
+                <input id="rng-t1-pgas" type="range" min="85" max="135" step="0.5" value="${p}" oninput="state.t1.mPgas=parseFloat(this.value); document.getElementById('lbl-t1-pgas').textContent=fmt(state.t1.mPgas,1)+' kPa'; updateManometerPresetButtons();" />
+              </div>
+
+              <div class="ctrl-group">
+                <label class="ctrl-label-row" for="sel-t1-mfluid">Fluida Manometer</label>
+                <select id="sel-t1-mfluid" onchange="setT1MFluid(this.value)">
+                  <option value="13600|Raksa" ${state.t1.mFluidRho === 13600 ? 'selected' : ''}>Raksa (ρ = 13.600 kg/m³)</option>
+                  <option value="1000|Air Tawar" ${state.t1.mFluidRho === 1000 ? 'selected' : ''}>Air Tawar (ρ = 1.000 kg/m³)</option>
+                  <option value="806|Etil Alkohol" ${state.t1.mFluidRho === 806 ? 'selected' : ''}>Etil Alkohol (ρ = 806 kg/m³)</option>
+                </select>
+              </div>
+
+              <div class="ctrl-group">
+                <span class="ctrl-label-row">Preset Kondisi Tekanan</span>
+                <div class="btn-grid-3">
+                  <button id="btn-mano-vac" class="ctrl-btn ${p < 100.8 ? 'active-blue' : ''}" onclick="state.t1.mPgas=92.0; renderUI();">Vakum Parsial</button>
+                  <button id="btn-mano-eq" class="ctrl-btn ${Math.abs(p - 101.3) <= 0.5 ? 'active-teal' : ''}" onclick="state.t1.mPgas=101.3; renderUI();">Setimbang P₀</button>
+                  <button id="btn-mano-high" class="ctrl-btn ${p > 101.8 ? 'active-red' : ''}" onclick="state.t1.mPgas=124.0; renderUI();">Tekanan Tinggi</button>
+                </div>
+              </div>
+            `;
+          } else {
+            deviceControls = `
+              <div class="ctrl-group">
+                <div class="ctrl-label-row">
+                  <span style="color:var(--sem-amber)">Tekanan Atmosfer Lokal (P<sub>0</sub>)</span>
+                  <span id="lbl-t1-patm" class="mono" style="color:var(--sem-amber)">${fmt(state.t1.bPatm, 1)} kPa</span>
+                </div>
+                <input type="range" min="70" max="105" step="0.5" value="${state.t1.bPatm}" oninput="state.t1.bPatm=parseFloat(this.value); document.getElementById('lbl-t1-patm').textContent=fmt(state.t1.bPatm,1)+' kPa';" />
+              </div>
+
+              <div class="ctrl-group">
+                <label class="ctrl-label-row" for="sel-t1-bfluid">Fluida Barometer Torricelli</label>
+                <select id="sel-t1-bfluid" onchange="state.t1.bFluidRho=parseFloat(this.value);">
+                  <option value="13600" ${state.t1.bFluidRho === 13600 ? 'selected' : ''}>Raksa (ρ = 13.600 kg/m³ → h ≈ 0,760 m)</option>
+                  <option value="1000" ${state.t1.bFluidRho === 1000 ? 'selected' : ''}>Air Tawar (ρ = 1.000 kg/m³ → h ≈ 10,34 m)</option>
+                </select>
+              </div>
+            `;
+          }
+
+          leftEl.innerHTML = `
+            <div class="panel-section-title">
+              <h2>Kontrol Alat Ukur</h2>
+              <div class="action-mini-group">
+                <button id="btn-play-pause" class="mini-btn" onclick="togglePause()">${pauseLabel}</button>
+                <button class="mini-btn" onclick="resetCurrentModule()">Reset</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <span class="ctrl-label-row">Pilih Instrumen Pengukur</span>
+              <div class="btn-grid">
+                <button class="ctrl-btn ${dev === 'manometer' ? 'active-blue' : ''}" onclick="state.t1.mDevice='manometer'; renderUI();">Manometer Pipa-U</button>
+                <button class="ctrl-btn ${dev === 'barometer' ? 'active-blue' : ''}" onclick="state.t1.mDevice='barometer'; renderUI();">Barometer Torricelli</button>
+              </div>
+            </div>
+            ${deviceControls}
+
+            <div class="telemetry-box">
+              <div class="telemetry-box-title">Telemetri Real-Time</div>
+              <div id="telemetryStrip" class="telemetry-grid"></div>
+            </div>
+          `;
+
+          rightEl.innerHTML = `
+            <article class="concept-card overview-border">
+              <h3><span class="concept-tag" style="background:#1D63B822;color:#1D63B8;">Pengukuran Tekanan</span> Gambaran Umum Konsep</h3>
+              <p>
+                Manometer pipa-U terbuka mengukur tekanan gas dalam ruang tertutup dengan membandingkan tinggi kolom fluida terhadap tekanan atmosfer, sedangkan barometer raksa mengukur tekanan atmosfer lokal. Keduanya bekerja berdasarkan prinsip bahwa titik-titik pada ketinggian yang sama dalam fluida statis terhubung memiliki tekanan yang sama (<i>P</i><sub>A</sub> = <i>P</i><sub>B</sub>).
+              </p>
+            </article>
+
+            <article class="concept-card formula-border">
+              <h3>Persamaan Matematis</h3>
+              <div class="math-box">
+                <span>Manometer: &nbsp; <i>P</i><sub>gas</sub> = <i>P</i><sub>0</sub> + <i>ρ</i> · <i>g</i> · <i>h</i></span>
+              </div>
+              <div class="math-box">
+                <span><i>P</i><sub>gauge</sub> = <i>P</i><sub>gas</sub> − <i>P</i><sub>0</sub> = <i>ρ</i> · <i>g</i> · <i>h</i></span>
+              </div>
+              <div class="math-box">
+                <span>Barometer: &nbsp; <i>P</i><sub>0</sub> = <i>ρ</i> · <i>g</i> · <i>h</i> &nbsp;→&nbsp; <i>h</i> = </span>
+                <span class="frac"><span class="num"><i>P</i><sub>0</sub></span><span class="den"><i>ρ</i> · <i>g</i></span></span>
+              </div>
+              <p>
+                <strong>Keterangan:</strong> Pada ketinggian referensi yang sama (<i>P</i><sub>A</sub> = <i>P</i><sub>B</sub>), kolom fluida setinggi <i>h</i> menyeimbangkan selisih tekanan terhadap atmosfer <i>P</i><sub>0</sub> (manometer) atau terhadap ruang vakum <i>P</i> = 0 di puncak tabung barometer.
+              </p>
+            </article>
+
+            <article class="concept-card misconception-border">
+              <h3>Pencegahan Miskonsepsi</h3>
+              <p>
+                <strong>Miskonsepsi Umum:</strong> Selisih ketinggian <i>h</i> pada manometer pipa-U terbuka dianggap sebagai tekanan mutlak gas, serta diameter tabung barometer dikira memengaruhi tinggi kolom raksa.
+                <br><br>
+                <strong>Fakta Fisis:</strong> Lengan kanan manometer terbuka ke atmosfer <i>P</i><sub>0</sub>, sehingga <i>ρgh</i> mengukur <em>tekanan terukur (gauge)</em> terhadap atmosfer (bernilai negatif bila <i>P</i><sub>gas</sub> &lt; <i>P</i><sub>0</sub>). Pada barometer, tinggi kolom <i>h</i> = <i>P</i><sub>0</sub>/(<i>ρg</i>) hanya bergantung pada <i>P</i><sub>0</sub> dan massa jenis fluida <i>ρ</i>, tidak bergantung pada luas penampang tabung.
+              </p>
+            </article>
+          `;
+        } else {
+          // 1C: GAYA PADA BENDUNGAN
+          leftEl.innerHTML = `
+            <div class="panel-section-title">
+              <h2>Kontrol Bendungan</h2>
+              <div class="action-mini-group">
+                <button id="btn-play-pause" class="mini-btn" onclick="togglePause()">${pauseLabel}</button>
+                <button class="mini-btn" onclick="resetCurrentModule()">Reset</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-blue)">Tinggi Air Waduk (H)</span>
+                <span id="lbl-t1-dH" class="mono" style="color:var(--sem-blue)">${fmt(state.t1.dHeight, 1)} m</span>
+              </div>
+              <input type="range" min="2" max="20" step="0.5" value="${state.t1.dHeight}" oninput="state.t1.dHeight=parseFloat(this.value); if(state.t1.dSliceY > state.t1.dHeight) state.t1.dSliceY = state.t1.dHeight * 0.5; renderUI();" />
+            </div>
+
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span>Lebar Bendungan (w)</span>
+                <span id="lbl-t1-dw" class="mono">${fmt(state.t1.dWidth, 1)} m</span>
+              </div>
+              <input type="range" min="5" max="50" step="1" value="${state.t1.dWidth}" oninput="state.t1.dWidth=parseFloat(this.value); document.getElementById('lbl-t1-dw').textContent=fmt(state.t1.dWidth,1)+' m';" />
+            </div>
+
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-amber)">Posisi Pias y dari Dasar</span>
+                <span id="lbl-t1-dy" class="mono" style="color:var(--sem-amber)">${fmt(state.t1.dSliceY, 2)} m</span>
+              </div>
+              <input type="range" min="0" max="${state.t1.dHeight}" step="0.1" value="${state.t1.dSliceY}" oninput="state.t1.dSliceY=parseFloat(this.value); document.getElementById('lbl-t1-dy').textContent=fmt(state.t1.dSliceY,2)+' m';" />
+            </div>
+
+            <div class="ctrl-group">
+              <label class="ctrl-label-row" for="sel-t1-dfluid">Jenis Fluida Waduk (ρ)</label>
+              <select id="sel-t1-dfluid" onchange="setT1DFluid(this.value)">
+                <option value="1000|Air Tawar" ${state.t1.dRho === 1000 ? 'selected' : ''}>Air Tawar (ρ = 1.000 kg/m³)</option>
+                <option value="1030|Air Laut" ${state.t1.dRho === 1030 ? 'selected' : ''}>Air Laut (ρ = 1.030 kg/m³)</option>
+                <option value="1150|Air Banjir Berlumpur" ${state.t1.dRho === 1150 ? 'selected' : ''}>Air Banjir Berlumpur (ρ = 1.150 kg/m³)</option>
+              </select>
+            </div>
+
+            <label class="toggle-box">
+              <span>Profil Dinding Trapesium</span>
+              <input type="checkbox" ${state.t1.dTrapezoid ? 'checked' : ''} onchange="state.t1.dTrapezoid=this.checked" />
+            </label>
+
+            <div class="telemetry-box">
+              <div class="telemetry-box-title">Telemetri Real-Time</div>
+              <div id="telemetryStrip" class="telemetry-grid"></div>
+            </div>
+          `;
+
+          rightEl.innerHTML = `
+            <article class="concept-card overview-border">
+              <h3><span class="concept-tag" style="background:#C83E2B22;color:#C83E2B;">Integrasi Hidrostatik</span> Gambaran Umum Konsep</h3>
+              <p>
+                Dinding bendungan menahan air setinggi <i>H</i> dan lebar <i>w</i> menerima tekanan hidrostatik yang meningkat linear dari nol di permukaan hingga <i>ρ</i>·<i>g</i>·<i>H</i> di dasar. Melalui integrasi pias horizontal d<i>F</i> = <i>ρ</i>·<i>g</i>·(<i>H</i> − <i>y</i>)·<i>w</i>·d<i>y</i> atau konsep tekanan rata-rata ½·<i>ρ</i>·<i>g</i>·<i>H</i>, gaya hidrostatik total adalah <i>F</i> = ½·<i>ρ</i>·<i>g</i>·<i>w</i>·<i>H</i><sup>2</sup> dengan titik tangkap gaya resultan pada ketinggian ⅓·<i>H</i> dari dasar bendungan.
+              </p>
+            </article>
+
+            <article class="concept-card formula-border">
+              <h3>Persamaan Matematis</h3>
+              <div class="math-box">
+                <span>d<i>F</i> = <i>ρ</i>·<i>g</i>·(<i>H</i> − <i>y</i>)·<i>w</i>·d<i>y</i></span>
+              </div>
+              <div class="math-box">
+                <span><i>F</i> = </span>
+                <span class="int-sym">∫</span>
+                <span class="int-limits"><span><i>H</i></span><span>0</span></span>
+                <span><i>ρ</i>·<i>g</i>·(<i>H</i> − <i>y</i>)·<i>w</i>·d<i>y</i> = </span>
+                <span class="frac"><span class="num">1</span><span class="den">2</span></span>
+                <span><i>ρ</i>·<i>g</i>·<i>w</i>·<i>H</i><sup>2</sup></span>
+              </div>
+              <div class="math-box">
+                <span><i>P</i><sub>rata-rata</sub> = </span>
+                <span class="frac"><span class="num">1</span><span class="den">2</span></span>
+                <span><i>ρ</i>·<i>g</i>·<i>H</i></span>
+                <span>&nbsp;|&nbsp;</span>
+                <span><i>y</i><sub>cp</sub> = </span>
+                <span class="frac"><span class="num">1</span><span class="den">3</span></span>
+                <span><i>H</i></span>
+              </div>
+              <p>
+                <strong>Keterangan:</strong> Karena tekanan hidrostatik bervariasi linear dari 0 di permukaan hingga <i>ρgH</i> di dasar, gaya total setara dengan tekanan rata-rata dikalikan luas dinding basah (<i>H</i>·<i>w</i>).
+              </p>
+            </article>
+
+            <article class="concept-card misconception-border">
+              <h3>Pencegahan Miskonsepsi</h3>
+              <p>
+                <strong>Miskonsepsi Umum:</strong> (1) Gaya bendungan dihitung memakai tekanan dasar penuh <i>F</i> = (<i>ρgH</i>)(<i>Hw</i>), (2) tekanan atmosfer <i>P</i><sub>0</sub> menambah gaya dorong neto pada bendungan, dan (3) danau yang memanjang berkilo-kilometer mendorong lebih kuat daripada waduk pendek.
+                <br><br>
+                <strong>Fakta Fisis:</strong> Tekanan rata-rata dinding vertikal adalah ½<i>ρgH</i> sehingga muncul faktor ½. Tekanan atmosfer <i>P</i><sub>0</sub> bekerja pada permukaan air maupun sisi kering dinding luar sehingga saling meniadakan. Gaya total hanya bergantung pada kedalaman <i>H</i> dan lebar <i>w</i>, tidak bergantung pada panjang horizontal danau!
+              </p>
+            </article>
+          `;
+        }
+      } else if (state.mainTab === 1) {
+        // =====================================================================
+        // TAB 2: HUKUM PASCAL
+        // =====================================================================
+        subStrip.classList.add('hidden');
+        leftEl.innerHTML = `
+          <div class="panel-section-title">
+            <h2>Kontrol Dongkrak</h2>
+            <div class="action-mini-group">
+              <button id="btn-play-pause" class="mini-btn" onclick="togglePause()">${pauseLabel}</button>
+              <button class="mini-btn" onclick="resetCurrentModule()">Reset</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label-row">
+              <span style="color:var(--sem-amber)">Gaya Input Piston Kecil (F₁)</span>
+              <span id="lbl-t2-F1" class="mono" style="color:var(--sem-amber)">${state.t2.F1} N</span>
+            </div>
+            <input type="range" min="100" max="2000" step="50" value="${state.t2.F1}" oninput="state.t2.F1=parseFloat(this.value); document.getElementById('lbl-t2-F1').textContent=state.t2.F1+' N'; state.t2.pulse=1;" />
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label-row">
+              <span>Jari-jari Piston Kecil (r₁)</span>
+              <span id="lbl-t2-r1" class="mono">${fmt(state.t2.r1, 1)} cm</span>
+            </div>
+            <input type="range" min="2" max="10" step="0.5" value="${state.t2.r1}" oninput="state.t2.r1=parseFloat(this.value); document.getElementById('lbl-t2-r1').textContent=fmt(state.t2.r1,1)+' cm'; state.t2.pulse=1;" />
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label-row">
+              <span>Jari-jari Piston Besar (r₂)</span>
+              <span id="lbl-t2-r2" class="mono">${fmt(state.t2.r2, 1)} cm</span>
+            </div>
+            <input type="range" min="10" max="30" step="1" value="${state.t2.r2}" oninput="state.t2.r2=parseFloat(this.value); document.getElementById('lbl-t2-r2').textContent=fmt(state.t2.r2,1)+' cm'; state.t2.pulse=1;" />
+          </div>
+
+          <div class="ctrl-group">
+            <div class="ctrl-label-row">
+              <span>Langkah Piston Kecil (Δx₁)</span>
+              <span id="lbl-t2-dx1" class="mono">${state.t2.dx1Max} cm</span>
+            </div>
+            <input type="range" min="5" max="40" step="1" value="${state.t2.dx1Max}" oninput="state.t2.dx1Max=parseFloat(this.value); document.getElementById('lbl-t2-dx1').textContent=state.t2.dx1Max+' cm'; state.t2.pulse=1;" />
+          </div>
+
+          <div class="btn-grid">
+            <button class="ctrl-btn active-green" onclick="state.t2.targetProgress=1; state.t2.pulse=1;">Tekan / Angkat</button>
+            <button class="ctrl-btn" onclick="state.t2.targetProgress=0; state.t2.pulse=0.6;">Turunkan Piston</button>
+          </div>
+
+          <div class="telemetry-box">
+            <div class="telemetry-box-title">Telemetri Real-Time</div>
+            <div id="telemetryStrip" class="telemetry-grid"></div>
+          </div>
+        `;
+
+        rightEl.innerHTML = `
+          <article class="concept-card overview-border">
+            <h3><span class="concept-tag" style="background:#18794E22;color:#18794E;">Transmisi Tekanan</span> Gambaran Umum Konsep</h3>
+            <p>
+              Tekanan yang diberikan pada fluida tertutup tak termampatkan diteruskan sama besar ke segala arah dan ke dinding bejana (<i>P</i><sub>1</sub> = <i>P</i><sub>2</sub> → <i>F</i><sub>1</sub>/<i>A</i><sub>1</sub> = <i>F</i><sub>2</sub>/<i>A</i><sub>2</sub>), memungkinkan gaya kecil <i>F</i><sub>1</sub> pada penampang kecil <i>A</i><sub>1</sub> mengangkat beban besar <i>F</i><sub>2</sub> pada penampang besar <i>A</i><sub>2</sub> dengan tetap mematuhi kekekalan volume (<i>A</i><sub>1</sub>·Δ<i>x</i><sub>1</sub> = <i>A</i><sub>2</sub>·Δ<i>x</i><sub>2</sub>) dan kekekalan usaha (<i>F</i><sub>1</sub>·Δ<i>x</i><sub>1</sub> = <i>F</i><sub>2</sub>·Δ<i>x</i><sub>2</sub>).
+            </p>
+          </article>
+
+          <article class="concept-card formula-border">
+            <h3>Persamaan Matematis</h3>
+            <div class="math-box">
+              <span>Δ<i>P</i> = </span>
+              <span class="frac"><span class="num"><i>F</i><sub>1</sub></span><span class="den"><i>A</i><sub>1</sub></span></span>
+              <span> = </span>
+              <span class="frac"><span class="num"><i>F</i><sub>2</sub></span><span class="den"><i>A</i><sub>2</sub></span></span>
+              <span> &nbsp;→&nbsp; <i>F</i><sub>2</sub> = </span>
+              <span class="frac"><span class="num"><i>A</i><sub>2</sub></span><span class="den"><i>A</i><sub>1</sub></span></span>
+              <span><i>F</i><sub>1</sub></span>
+            </div>
+            <div class="math-box">
+              <span><i>A</i><sub>1</sub>·Δ<i>x</i><sub>1</sub> = <i>A</i><sub>2</sub>·Δ<i>x</i><sub>2</sub></span>
+              <span>&nbsp;|&nbsp;</span>
+              <span><i>W</i><sub>1</sub> = <i>F</i><sub>1</sub>·Δ<i>x</i><sub>1</sub> = <i>F</i><sub>2</sub>·Δ<i>x</i><sub>2</sub> = <i>W</i><sub>2</sub></span>
+            </div>
+            <p>
+              <strong>Keterangan:</strong> <i>A</i> = π·<i>r</i>² adalah luas penampang piston (m²), Δ<i>P</i> = peningkatan tekanan fluida (Pa), dan Δ<i>x</i> = perpindahan vertikal piston (m).
+            </p>
+          </article>
+
+          <article class="concept-card misconception-border">
+            <h3>Pencegahan Miskonsepsi</h3>
+            <p>
+              <strong>Miskonsepsi Umum:</strong> Karena gaya keluaran <i>F</i><sub>2</sub> berlipat ganda dibanding <i>F</i><sub>1</sub>, dongkrak hidrolik seolah menghasilkan energi tambahan secara gratis.
+              <br><br>
+              <strong>Fakta Fisis:</strong> Karena fluida tak termampatkan (<i>A</i><sub>1</sub>·Δ<i>x</i><sub>1</sub> = <i>A</i><sub>2</sub>·Δ<i>x</i><sub>2</sub>), kelipatan gaya sebesar <i>A</i><sub>2</sub>/<i>A</i><sub>1</sub> diimbangi oleh penurunan jarak angkat Δ<i>x</i><sub>2</sub> dengan faktor pembagi yang sama, sehingga usaha masuk <i>W</i><sub>1</sub> selalu tepat sama dengan usaha keluar <i>W</i><sub>2</sub>.
+            </p>
+          </article>
+        `;
+      } else if (state.mainTab === 2) {
+        // =====================================================================
+        // TAB 3: HUKUM ARCHIMEDES (3 MODE INTERAKTIF)
+        // =====================================================================
+        subStrip.classList.add('hidden');
+        const m = state.t3.mode;
+        let modeCtrl = '';
+        if (m === 'free') {
+          modeCtrl = `
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-red)">Massa Jenis Benda (ρ<sub>benda</sub>)</span>
+                <span id="lbl-t3-rho" class="mono" style="color:var(--sem-red)">${state.t3.rhoObj} kg/m³</span>
+              </div>
+              <input type="range" min="200" max="2700" step="20" value="${state.t3.rhoObj}" oninput="state.t3.rhoObj=parseFloat(this.value); document.getElementById('lbl-t3-rho').textContent=state.t3.rhoObj+' kg/m³';" />
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span>Volume Total Benda (V<sub>benda</sub>)</span>
+                <span id="lbl-t3-vol" class="mono">${fmt(state.t3.volLiters, 1)} L</span>
+              </div>
+              <input type="range" min="1.0" max="5.0" step="0.2" value="${state.t3.volLiters}" oninput="state.t3.volLiters=parseFloat(this.value); document.getElementById('lbl-t3-vol').textContent=fmt(state.t3.volLiters,1)+' L';" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label-row" for="sel-t3-fl">Jenis Fluida (ρ<sub>fluida</sub>)</label>
+              <select id="sel-t3-fl" onchange="setT3Fluid(this.value)">
+                <option value="800|Minyak" ${state.t3.rhoFluid === 800 ? 'selected' : ''}>Minyak (ρ = 800 kg/m³)</option>
+                <option value="1000|Air Tawar" ${state.t3.rhoFluid === 1000 ? 'selected' : ''}>Air Tawar (ρ = 1.000 kg/m³)</option>
+                <option value="1030|Air Laut" ${state.t3.rhoFluid === 1030 ? 'selected' : ''}>Air Laut (ρ = 1.030 kg/m³)</option>
+                <option value="1260|Gliserin" ${state.t3.rhoFluid === 1260 ? 'selected' : ''}>Gliserin (ρ = 1.260 kg/m³)</option>
+              </select>
+            </div>
+            <button class="ctrl-btn active-blue" onclick="state.t3.blockY = 64;">Lepaskan Benda dari Atas</button>
+          `;
+        } else if (m === 'crown') {
+          modeCtrl = `
+            <div class="ctrl-group">
+              <label class="ctrl-label-row" for="sel-t3-crown">Komposisi Mahkota (0,80 kg)</label>
+              <select id="sel-t3-crown" onchange="state.t3.crownType=this.value;">
+                <option value="pure" ${state.t3.crownType === 'pure' ? 'selected' : ''}>Emas Murni (ρ = 19.300 kg/m³)</option>
+                <option value="fake" ${state.t3.crownType === 'fake' ? 'selected' : ''}>Campuran / Berongga (ρ = 7.840 kg/m³)</option>
+                <option value="silver" ${state.t3.crownType === 'silver' ? 'selected' : ''}>Perak Murni (ρ = 10.500 kg/m³)</option>
+              </select>
+            </div>
+            <div class="btn-grid">
+              <button class="ctrl-btn ${state.t3.crownSubmerged ? 'active-blue' : ''}" onclick="state.t3.crownSubmerged=true; renderUI();">Celupkan ke Air</button>
+              <button class="ctrl-btn ${!state.t3.crownSubmerged ? 'active-amber' : ''}" onclick="state.t3.crownSubmerged=false; renderUI();">Timbang di Udara</button>
+            </div>
+          `;
+        } else {
+          modeCtrl = `
+            <div class="ctrl-group">
+              <label class="ctrl-label-row" for="sel-t3-icefl">Fluida Lingkungan (ρ<sub>es</sub> = 917 kg/m³)</label>
+              <select id="sel-t3-icefl" onchange="state.t3.iceBergFluid=parseFloat(this.value);">
+                <option value="1030" ${state.t3.iceBergFluid === 1030 ? 'selected' : ''}>Air Laut (ρ = 1.030 kg/m³ → 89,0% tercelup)</option>
+                <option value="1000" ${state.t3.iceBergFluid === 1000 ? 'selected' : ''}>Air Tawar (ρ = 1.000 kg/m³ → 91,7% tercelup)</option>
+              </select>
+            </div>
+          `;
+        }
+
+        leftEl.innerHTML = `
+          <div class="panel-section-title">
+            <h2>Kontrol Archimedes</h2>
+            <div class="action-mini-group">
+              <button id="btn-play-pause" class="mini-btn" onclick="togglePause()">${pauseLabel}</button>
+              <button class="mini-btn" onclick="resetCurrentModule()">Reset</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <span class="ctrl-label-row">Pilih Skenario Eksperimen</span>
+            <div class="btn-grid-3">
+              <button class="ctrl-btn ${m === 'free' ? 'active-green' : ''}" onclick="state.t3.mode='free'; renderUI();">Benda Bebas</button>
+              <button class="ctrl-btn ${m === 'crown' ? 'active-green' : ''}" onclick="state.t3.mode='crown'; renderUI();">Mahkota Emas</button>
+              <button class="ctrl-btn ${m === 'iceberg' ? 'active-green' : ''}" onclick="state.t3.mode='iceberg'; renderUI();">Gunung Es</button>
+            </div>
+          </div>
+          ${modeCtrl}
+
+          <div class="telemetry-box">
+            <div class="telemetry-box-title">Telemetri Real-Time</div>
+            <div id="telemetryStrip" class="telemetry-grid"></div>
+          </div>
+        `;
+
+        rightEl.innerHTML = `
+          <article class="concept-card overview-border">
+            <h3><span class="concept-tag" style="background:#18794E22;color:#18794E;">Gaya Apung</span> Gambaran Umum Konsep</h3>
+            <p>
+              Benda yang tercelup sebagian atau seluruhnya dalam fluida mengalami gaya apung (gaya angkat ke atas) yang besarnya sama dengan berat fluida yang dipindahkan oleh benda tersebut (<i>B</i> = <i>ρ</i><sub>fluida</sub> · <i>g</i> · <i>V</i><sub>tercelup</sub>). Perilaku mengapung, melayang, atau tenggelam ditentukan oleh perbandingan massa jenis benda terhadap fluida.
+            </p>
+          </article>
+
+          <article class="concept-card formula-border">
+            <h3>Persamaan Matematis</h3>
+            <div class="math-box">
+              <span><i>B</i> = <i>ρ</i><sub>fluida</sub> · <i>g</i> · <i>V</i><sub>tercelup</sub> = <i>M</i><sub>fluida</sub> · <i>g</i></span>
+            </div>
+            <div class="math-box">
+              <span>Mengapung: </span>
+              <span class="frac"><span class="num"><i>V</i><sub>tercelup</sub></span><span class="den"><i>V</i><sub>benda</sub></span></span>
+              <span> = </span>
+              <span class="frac"><span class="num"><i>ρ</i><sub>benda</sub></span><span class="den"><i>ρ</i><sub>fluida</sub></span></span>
+            </div>
+            <div class="math-box">
+              <span>Tegangan Tali: <i>T</i><sub>2</sub> = <i>F</i><sub>g</sub> − <i>B</i></span>
+            </div>
+            <p>
+              <strong>Keterangan:</strong> <i>B</i> = gaya apung ke atas (N), <i>V</i><sub>tercelup</sub> = volume fluida yang dipindahkan (m³), dan <i>F</i><sub>g</sub> = <i>ρ</i><sub>benda</sub>·<i>V</i><sub>benda</sub>·<i>g</i> adalah berat asli benda di udara (N).
+            </p>
+          </article>
+
+          <article class="concept-card misconception-border">
+            <h3>Pencegahan Miskonsepsi</h3>
+            <p>
+              <strong>Miskonsepsi Umum:</strong> Benda yang lebih berat atau lebih dalam tercelup memiliki gaya apung lebih besar, dan bagian gunung es yang terlihat di atas air adalah sebagian besar volumenya.
+              <br><br>
+              <strong>Fakta Fisis:</strong> Gaya apung hanya bergantung pada <i>ρ</i><sub>fluida</sub> dan volume bagian yang tercelup <i>V</i><sub>tercelup</sub>. Pada gunung es (<i>ρ</i><sub>es</sub> = 917 kg/m³) di air laut (1.030 kg/m³), sekitar 89% volume es tersembunyi di bawah permukaan laut!
+            </p>
+          </article>
+        `;
+      } else if (state.mainTab === 3) {
+        // =====================================================================
+        // TAB 4: PERSAMAAN KONTINUITAS
+        // =====================================================================
+        subStrip.classList.add('hidden');
+        const m4 = state.t4.mode;
+        let ctrl4 = '';
+        if (m4 === 'pipe') {
+          ctrl4 = `
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-blue)">Debit Aliran Konstan (Q)</span>
+                <span id="lbl-t4-Q" class="mono" style="color:var(--sem-blue)">${state.t4.Q} L/s</span>
+              </div>
+              <input type="range" min="10" max="100" step="2" value="${state.t4.Q}" oninput="state.t4.Q=parseFloat(this.value); document.getElementById('lbl-t4-Q').textContent=state.t4.Q+' L/s';" />
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span>Diameter Pipa Masuk (D₁)</span>
+                <span id="lbl-t4-D1" class="mono">${state.t4.D1} cm</span>
+              </div>
+              <input type="range" min="12" max="24" step="1" value="${state.t4.D1}" oninput="state.t4.D1=parseFloat(this.value); document.getElementById('lbl-t4-D1').textContent=state.t4.D1+' cm';" />
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span>Diameter Pipa Keluar (D₂)</span>
+                <span id="lbl-t4-D2" class="mono">${state.t4.D2} cm</span>
+              </div>
+              <input type="range" min="5" max="12" step="0.5" value="${state.t4.D2}" oninput="state.t4.D2=parseFloat(this.value); document.getElementById('lbl-t4-D2').textContent=state.t4.D2+' cm';" />
+            </div>
+          `;
+        } else {
+          ctrl4 = `
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-blue)">Debit Keran Air (Q)</span>
+                <span id="lbl-t4-hQ" class="mono" style="color:var(--sem-blue)">${fmt(state.t4.hoseQ, 2)} L/s</span>
+              </div>
+              <input type="range" min="0.20" max="1.20" step="0.05" value="${state.t4.hoseQ}" oninput="state.t4.hoseQ=parseFloat(this.value); document.getElementById('lbl-t4-hQ').textContent=fmt(state.t4.hoseQ,2)+' L/s';" />
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-amber)">Diameter Ujung Nosel (D₂)</span>
+                <span id="lbl-t4-hD" class="mono" style="color:var(--sem-amber)">${fmt(state.t4.hoseNozzleD, 2)} cm</span>
+              </div>
+              <input type="range" min="0.50" max="1.60" step="0.05" value="${state.t4.hoseNozzleD}" oninput="state.t4.hoseNozzleD=parseFloat(this.value); document.getElementById('lbl-t4-hD').textContent=fmt(state.t4.hoseNozzleD,2)+' cm';" />
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span>Tinggi Selang Horizontal (y₀)</span>
+                <span id="lbl-t4-hy0" class="mono">${fmt(state.t4.hoseY0, 2)} m</span>
+              </div>
+              <input type="range" min="0.5" max="2.5" step="0.1" value="${state.t4.hoseY0}" oninput="state.t4.hoseY0=parseFloat(this.value); document.getElementById('lbl-t4-hy0').textContent=fmt(state.t4.hoseY0,2)+' m';" />
+            </div>
+          `;
+        }
+
+        leftEl.innerHTML = `
+          <div class="panel-section-title">
+            <h2>Kontrol Kontinuitas</h2>
+            <div class="action-mini-group">
+              <button id="btn-play-pause" class="mini-btn" onclick="togglePause()">${pauseLabel}</button>
+              <button class="mini-btn" onclick="resetCurrentModule()">Reset</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <span class="ctrl-label-row">Mode Aplikasi Kontinuitas</span>
+            <div class="btn-grid">
+              <button class="ctrl-btn ${m4 === 'pipe' ? 'active-blue' : ''}" onclick="state.t4.mode='pipe'; renderUI();">Pipa Menyempit</button>
+              <button class="ctrl-btn ${m4 === 'hose' ? 'active-blue' : ''}" onclick="state.t4.mode='hose'; renderUI();">Semprotan Selang</button>
+            </div>
+          </div>
+          ${ctrl4}
+
+          <div class="telemetry-box">
+            <div class="telemetry-box-title">Telemetri Real-Time</div>
+            <div id="telemetryStrip" class="telemetry-grid"></div>
+          </div>
+        `;
+
+        rightEl.innerHTML = `
+          <article class="concept-card overview-border">
+            <h3><span class="concept-tag" style="background:#1D63B822;color:#1D63B8;">Dinamika Fluida</span> Gambaran Umum Konsep</h3>
+            <p>
+              Pada aliran fluida ideal (tunak dan tak termampatkan), laju aliran volume atau debit (<i>Q</i> = <i>A</i>·<i>v</i>) bernilai konstan di sepanjang pipa berpenampang berubah (<i>A</i><sub>1</sub>·<i>v</i><sub>1</sub> = <i>A</i><sub>2</sub>·<i>v</i><sub>2</sub>), sehingga kelajuan fluida meningkat ketika melewati bagian pipa atau ujung nosel yang menyempit.
+            </p>
+          </article>
+
+          <article class="concept-card formula-border">
+            <h3>Persamaan Matematis</h3>
+            <div class="math-box">
+              <span><i>Q</i> = <i>A</i><sub>1</sub> · <i>v</i><sub>1</sub> = <i>A</i><sub>2</sub> · <i>v</i><sub>2</sub> = konstan</span>
+            </div>
+            <div class="math-box">
+              <span><i>v</i><sub>2</sub> = </span>
+              <span class="frac"><span class="num"><i>A</i><sub>1</sub></span><span class="den"><i>A</i><sub>2</sub></span></span>
+              <span><i>v</i><sub>1</sub></span>
+            </div>
+            <div class="math-box">
+              <span><i>x</i> = <i>v</i><sub>2</sub> · <i>t</i> = </span>
+              <span class="frac"><span class="num"><i>Q</i></span><span class="den"><i>A</i><sub>2</sub></span></span>
+              <span class="sqrt"><span class="radicand"><span class="frac"><span class="num">2 · <i>y</i><sub>0</sub></span><span class="den"><i>g</i></span></span></span></span>
+            </div>
+            <p>
+              <strong>Keterangan:</strong> <i>Q</i> = debit aliran volume (m³/s atau L/s), <i>A</i> = ¼·π·<i>D</i>² adalah luas penampang lingkaran (m²), dan <i>v</i> = kelajuan aliran fluida (m/s).
+            </p>
+          </article>
+
+          <article class="concept-card misconception-border">
+            <h3>Pencegahan Miskonsepsi</h3>
+            <p>
+              <strong>Miskonsepsi Umum:</strong> Menyempitkan pipa atau menutup sebagian ujung selang air dengan ibu jari akan memperlambat air karena "terhambat".
+              <br><br>
+              <strong>Fakta Fisis:</strong> Fluida tak termampatkan tidak dapat menumpuk di bagian sempit. Perhatikan parsel volume berwarna emas (Δ<i>V</i> = <i>A</i><sub>1</sub>·Δ<i>x</i><sub>1</sub> = <i>A</i><sub>2</sub>·Δ<i>x</i><sub>2</sub>): saat luas <i>A</i> mengecil, panjang parsel Δ<i>x</i> memanjang secara proporsional sehingga kelajuan pancaran air meningkat tajam dan menyemprot jauh!
+            </p>
+          </article>
+        `;
+      } else {
+        // =====================================================================
+        // TAB 5: HUKUM BERNOULLI & APLIKASINYA (5 SUB-MENU)
+        // =====================================================================
+        subStrip.classList.remove('hidden');
+        const sub5 = state.t5.sub;
+        subStrip.innerHTML = `
+          <button class="sub-pill-btn ${sub5 === 'venturi' ? 'active' : ''}" onclick="state.t5.sub='venturi'; renderUI();">5A. Tabung Venturi</button>
+          <button class="sub-pill-btn ${sub5 === 'torricelli' ? 'active' : ''}" onclick="state.t5.sub='torricelli'; renderUI();">5B. Hukum Torricelli</button>
+          <button class="sub-pill-btn ${sub5 === 'aircraft' ? 'active' : ''}" onclick="state.t5.sub='aircraft'; renderUI();">5C. Sayap Pesawat</button>
+          <button class="sub-pill-btn ${sub5 === 'f1_front' ? 'active' : ''}" onclick="state.t5.sub='f1_front'; renderUI();">5D. Sayap Depan F1</button>
+          <button class="sub-pill-btn ${sub5 === 'f1_rear' ? 'active' : ''}" onclick="state.t5.sub='f1_rear'; renderUI();">5E. Sayap Belakang F1 &amp; DRS</button>
+        `;
+
+        let ctrl5 = '';
+        if (sub5 === 'venturi') {
+          ctrl5 = `
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-blue)">Kecepatan Masuk (v₁)</span>
+                <span id="lbl-t5-v1" class="mono" style="color:var(--sem-blue)">${fmt(state.t5.v1, 2)} m/s</span>
+              </div>
+              <input type="range" min="1.0" max="4.5" step="0.1" value="${state.t5.v1}" oninput="state.t5.v1=parseFloat(this.value); document.getElementById('lbl-t5-v1').textContent=fmt(state.t5.v1,2)+' m/s';" />
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span>Rasio Luas Leher (A₂ / A₁)</span>
+                <span id="lbl-t5-ar" class="mono">${fmt(state.t5.areaRatio, 2)}</span>
+              </div>
+              <input type="range" min="0.25" max="0.70" step="0.05" value="${state.t5.areaRatio}" oninput="state.t5.areaRatio=parseFloat(this.value); document.getElementById('lbl-t5-ar').textContent=fmt(state.t5.areaRatio,2);" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label-row" for="sel-t5-vrho">Jenis Fluida</label>
+              <select id="sel-t5-vrho" onchange="state.t5.vRho=parseFloat(this.value);">
+                <option value="800" ${state.t5.vRho === 800 ? 'selected' : ''}>Minyak (ρ = 800 kg/m³)</option>
+                <option value="1000" ${state.t5.vRho === 1000 ? 'selected' : ''}>Air Tawar (ρ = 1.000 kg/m³)</option>
+                <option value="1260" ${state.t5.vRho === 1260 ? 'selected' : ''}>Gliserin (ρ = 1.260 kg/m³)</option>
+              </select>
+            </div>
+          `;
+        } else if (sub5 === 'torricelli') {
+          ctrl5 = `
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-blue)">Tinggi Permukaan Air (y₂)</span>
+                <span id="lbl-t5-tH" class="mono" style="color:var(--sem-blue)">${fmt(state.t5.tankH, 1)} m</span>
+              </div>
+              <input type="range" min="2.5" max="5.0" step="0.1" value="${state.t5.tankH}" oninput="state.t5.tankH=parseFloat(this.value); if(state.t5.holeY1 > state.t5.tankH - 0.3) state.t5.holeY1 = state.t5.tankH * 0.5; renderUI();" />
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-amber)">Tinggi Lubang dari Dasar (y₁)</span>
+                <span id="lbl-t5-hy1" class="mono" style="color:var(--sem-amber)">${fmt(state.t5.holeY1, 2)} m</span>
+              </div>
+              <input type="range" min="0.3" max="${(state.t5.tankH - 0.3).toFixed(1)}" step="0.05" value="${state.t5.holeY1}" oninput="state.t5.holeY1=parseFloat(this.value); document.getElementById('lbl-t5-hy1').textContent=fmt(state.t5.holeY1,2)+' m';" />
+            </div>
+            <label class="toggle-box">
+              <span>Tangki Tertutup Bertekanan (P &gt; P₀)</span>
+              <input type="checkbox" ${state.t5.pressurized ? 'checked' : ''} onchange="state.t5.pressurized=this.checked; renderUI();" />
+            </label>
+            ${state.t5.pressurized ? `
+              <div class="ctrl-group">
+                <div class="ctrl-label-row">
+                  <span style="color:var(--sem-red)">Tekanan Gas Tangki (P)</span>
+                  <span id="lbl-t5-tP" class="mono" style="color:var(--sem-red)">${fmt(state.t5.tankP, 1)} kPa</span>
+                </div>
+                <input type="range" min="105" max="160" step="1" value="${state.t5.tankP}" oninput="state.t5.tankP=parseFloat(this.value); document.getElementById('lbl-t5-tP').textContent=fmt(state.t5.tankP,1)+' kPa';" />
+              </div>
+            ` : `
+              <button class="ctrl-btn active-green" onclick="state.t5.holeY1 = state.t5.tankH * 0.5; renderUI();">Setel ke Tengah (y₁ = ½·y₂)</button>
+            `}
+          `;
+        } else if (sub5 === 'aircraft') {
+          ctrl5 = `
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-blue)">Kelajuan Udara (v)</span>
+                <span id="lbl-t5-pv" class="mono" style="color:var(--sem-blue)">${state.t5.planeSpeed} km/jam</span>
+              </div>
+              <input type="range" min="120" max="340" step="10" value="${state.t5.planeSpeed}" oninput="state.t5.planeSpeed=parseFloat(this.value); document.getElementById('lbl-t5-pv').textContent=state.t5.planeSpeed+' km/jam';" />
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-amber)">Sudut Serang Sayap (α)</span>
+                <span id="lbl-t5-aoa" class="mono" style="color:${state.t5.aoa > 15 ? 'var(--sem-red)' : 'var(--sem-amber)'}">${state.t5.aoa > 0 ? '+' : ''}${state.t5.aoa}° ${state.t5.aoa > 15 ? '(STALL!)' : ''}</span>
+              </div>
+              <input type="range" min="-4" max="20" step="1" value="${state.t5.aoa}" oninput="state.t5.aoa=parseFloat(this.value); renderUI();" />
+            </div>
+          `;
+        } else if (sub5 === 'f1_front') {
+          ctrl5 = `
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-blue)">Kelajuan Mobil F1 (v)</span>
+                <span id="lbl-t5-f1fv" class="mono" style="color:var(--sem-blue)">${state.t5.f1FrontSpeed} km/jam</span>
+              </div>
+              <input type="range" min="100" max="340" step="10" value="${state.t5.f1FrontSpeed}" oninput="state.t5.f1FrontSpeed=parseFloat(this.value); document.getElementById('lbl-t5-f1fv').textContent=state.t5.f1FrontSpeed+' km/jam';" />
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-amber)">Sudut Flap Sayap Depan</span>
+                <span id="lbl-t5-flap" class="mono" style="color:var(--sem-amber)">${state.t5.frontFlap}°</span>
+              </div>
+              <input type="range" min="10" max="34" step="2" value="${state.t5.frontFlap}" oninput="state.t5.frontFlap=parseFloat(this.value); document.getElementById('lbl-t5-flap').textContent=state.t5.frontFlap+'°';" />
+            </div>
+            <div class="btn-grid">
+              <button class="ctrl-btn ${state.t5.frontFlap <= 14 ? 'active-blue' : ''}" onclick="state.t5.frontFlap=12; renderUI();">Low-Downforce</button>
+              <button class="ctrl-btn ${state.t5.frontFlap >= 30 ? 'active-red' : ''}" onclick="state.t5.frontFlap=32; renderUI();">High-Downforce</button>
+            </div>
+          `;
+        } else {
+          ctrl5 = `
+            <div class="ctrl-group">
+              <div class="ctrl-label-row">
+                <span style="color:var(--sem-blue)">Kelajuan Mobil F1 (v)</span>
+                <span id="lbl-t5-f1rv" class="mono" style="color:var(--sem-blue)">${state.t5.f1RearSpeed} km/jam</span>
+              </div>
+              <input type="range" min="100" max="350" step="10" value="${state.t5.f1RearSpeed}" oninput="state.t5.f1RearSpeed=parseFloat(this.value); document.getElementById('lbl-t5-f1rv').textContent=state.t5.f1RearSpeed+' km/jam';" />
+            </div>
+            <div class="ctrl-group">
+              <span class="ctrl-label-row">Konfigurasi Sayap Aktif (DRS)</span>
+              <div class="btn-grid">
+                <button class="ctrl-btn ${!state.t5.drsOpen ? 'active-red' : ''}" onclick="state.t5.drsOpen=false; renderUI();">DRS Tertutup (Z-Mode)</button>
+                <button class="ctrl-btn ${state.t5.drsOpen ? 'active-green' : ''}" onclick="state.t5.drsOpen=true; renderUI();">DRS Terbuka (X-Mode)</button>
+              </div>
+            </div>
+          `;
+        }
+
+        leftEl.innerHTML = `
+          <div class="panel-section-title">
+            <h2>Kontrol Bernoulli</h2>
+            <div class="action-mini-group">
+              <button id="btn-play-pause" class="mini-btn" onclick="togglePause()">${pauseLabel}</button>
+              <button class="mini-btn" onclick="resetCurrentModule()">Reset</button>
+            </div>
+          </div>
+          ${ctrl5}
+
+          <div class="telemetry-box">
+            <div class="telemetry-box-title">Telemetri Real-Time</div>
+            <div id="telemetryStrip" class="telemetry-grid"></div>
+          </div>
+        `;
+
+        rightEl.innerHTML = `
+          <article class="concept-card overview-border">
+            <h3><span class="concept-tag" style="background:#18794E22;color:#18794E;">Dinamika &amp; Aero</span> Gambaran Umum Konsep</h3>
+            <p>
+              Hukum Bernoulli menyatakan bahwa sepanjang garis arus aliran fluida ideal, jumlah tekanan statis, energi kinetik per satuan volume, dan energi potensial gravitasi per satuan volume selalu konstan (<i>P</i> + ½·<i>ρ</i>·<i>v</i><sup>2</sup> + <i>ρ</i>·<i>g</i>·<i>y</i> = konstan). Peningkatan kelajuan aliran fluida menyebabkan penurunan tekanan statisnya—prinsip utama di balik tabung Venturi, hukum Torricelli, gaya angkat sayap pesawat, serta gaya tekan ke bawah (downforce) pada sayap depan dan belakang mobil Formula 1.
+            </p>
+          </article>
+
+          <article class="concept-card formula-border">
+            <h3>Persamaan Matematis</h3>
+            <div class="math-box">
+              <span><i>P</i><sub>1</sub> + </span>
+              <span class="frac"><span class="num">1</span><span class="den">2</span></span>
+              <span><i>ρ</i>·<i>v</i><sub>1</sub><sup>2</sup> + <i>ρ</i>·<i>g</i>·<i>y</i><sub>1</sub> = <i>P</i><sub>2</sub> + </span>
+              <span class="frac"><span class="num">1</span><span class="den">2</span></span>
+              <span><i>ρ</i>·<i>v</i><sub>2</sub><sup>2</sup> + <i>ρ</i>·<i>g</i>·<i>y</i><sub>2</sub></span>
+            </div>
+            <div class="math-box">
+              <span>Venturi: <i>P</i><sub>1</sub> − <i>P</i><sub>2</sub> = </span>
+              <span class="frac"><span class="num">1</span><span class="den">2</span></span>
+              <span><i>ρ</i>(<i>v</i><sub>2</sub><sup>2</sup> − <i>v</i><sub>1</sub><sup>2</sup>)</span>
+            </div>
+            <div class="math-box">
+              <span>Torricelli: <i>v</i><sub>1</sub> = <span class="sqrt"><span class="radicand"><span class="frac"><span class="num">2(<i>P</i> − <i>P</i><sub>0</sub>)</span><span class="den"><i>ρ</i></span></span> + 2<i>gh</i></span></span></span>
+            </div>
+            <div class="math-box">
+              <span><i>F</i><sub>L/D</sub> = </span>
+              <span class="frac"><span class="num">1</span><span class="den">2</span></span>
+              <span><i>ρ</i>·<i>v</i><sup>2</sup>·<i>A</i>·<i>C</i><sub>L</sub></span>
+              <span>&nbsp;|&nbsp;</span>
+              <span><i>F</i><sub>drag</sub> = </span>
+              <span class="frac"><span class="num">1</span><span class="den">2</span></span>
+              <span><i>ρ</i>·<i>v</i><sup>2</sup>·<i>A</i>·<i>C</i><sub>D</sub></span>
+            </div>
+          </article>
+
+          <article class="concept-card misconception-border">
+            <h3>Pencegahan Miskonsepsi</h3>
+            <p>
+              <strong>Miskonsepsi Umum:</strong> Udara berkecepatan tinggi dikira memberikan tekanan statis yang lebih besar, atau partikel udara di atas dan bawah sayap pesawat wajib tiba bersamaan di ujung belakang (<em>equal transit time</em>).
+              <br><br>
+              <strong>Fakta Fisis:</strong> Sesuai Hukum Bernoulli, udara yang dipercepat justru mengalami penurunan tekanan statis. Pada <strong>sayap pesawat</strong>, udara dipercepat di sisi atas (tekanan rendah) sehingga timbul <em>Lift</em> ke atas. Pada <strong>sayap Formula 1</strong>, profil airfoil dibalik dekat aspal (<em>ground effect</em>) sehingga udara dipercepat di sisi bawah sayap (tekanan rendah) dan menghasilkan <em>Downforce</em> ke bawah untuk mencengkeram ban.
+            </p>
+          </article>
+        `;
+      }
+    }
+
+    function setT1HFluid(val) {
+      const [rho, name] = val.split('|');
+      state.t1.hRho = parseFloat(rho);
+      state.t1.hFluidName = name;
+    }
+
+    function setT1MFluid(val) {
+      const [rho, name] = val.split('|');
+      state.t1.mFluidRho = parseFloat(rho);
+      state.t1.mFluidName = name;
+    }
+
+    function setT1DFluid(val) {
+      const [rho, name] = val.split('|');
+      state.t1.dRho = parseFloat(rho);
+      state.t1.dFluidName = name;
+    }
+
+    function setT3Fluid(val) {
+      const [rho, name] = val.split('|');
+      state.t3.rhoFluid = parseFloat(rho);
+      state.t3.fluidName = name;
+    }
+
+    // =========================================================================
+    // 4. INTERAKSI DRAG LANGSUNG PADA KANVAS
+    // =========================================================================
+    function getCanvasPt(e) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: cx - rect.left, y: cy - rect.top };
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      const p = getCanvasPt(e);
+      if (state.mainTab === 0 && state.t1.sub === 'hydrostatic') {
+        state.t1.draggingDepth = true;
+        handleDragT1Depth(p);
+      } else if (state.mainTab === 0 && state.t1.sub === 'dam') {
+        state.t1.draggingSlice = true;
+        handleDragT1Slice(p);
+      } else if (state.mainTab === 4 && state.t5.sub === 'torricelli') {
+        state.t5.draggingHole = true;
+        handleDragT5Hole(p);
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (state.t1.draggingDepth) handleDragT1Depth(getCanvasPt(e));
+      else if (state.t1.draggingSlice) handleDragT1Slice(getCanvasPt(e));
+      else if (state.t5.draggingHole) handleDragT5Hole(getCanvasPt(e));
+    });
+
+    window.addEventListener('mouseup', () => {
+      state.t1.draggingDepth = false;
+      state.t1.draggingSlice = false;
+      state.t5.draggingHole = false;
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      const p = getCanvasPt(e);
+      if (state.mainTab === 0 && state.t1.sub === 'hydrostatic') {
+        state.t1.draggingDepth = true;
+        handleDragT1Depth(p);
+      } else if (state.mainTab === 0 && state.t1.sub === 'dam') {
+        state.t1.draggingSlice = true;
+        handleDragT1Slice(p);
+      } else if (state.mainTab === 4 && state.t5.sub === 'torricelli') {
+        state.t5.draggingHole = true;
+        handleDragT5Hole(p);
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (state.t1.draggingDepth) handleDragT1Depth(getCanvasPt(e));
+      else if (state.t1.draggingSlice) handleDragT1Slice(getCanvasPt(e));
+      else if (state.t5.draggingHole) handleDragT5Hole(getCanvasPt(e));
+    }, { passive: true });
+
+    window.addEventListener('touchend', () => {
+      state.t1.draggingDepth = false;
+      state.t1.draggingSlice = false;
+      state.t5.draggingHole = false;
+    });
+
+    function handleDragT1Depth(p) {
+      const surfY = 82;
+      const botY = ch - 52;
+      const frac = Math.max(0, Math.min(1, (p.y - surfY) / (botY - surfY)));
+      state.t1.hDepth = Math.round(frac * 10 * 10) / 10;
+      const lbl = document.getElementById('lbl-t1-depth');
+      if (lbl) lbl.textContent = fmt(state.t1.hDepth, 2) + ' m';
+    }
+
+    function handleDragT1Slice(p) {
+      const floorY = ch - 44;
+      const maxWaterH = ch - 110;
+      const wPixH = (state.t1.dHeight / 20.0) * maxWaterH;
+      const frac = Math.max(0, Math.min(1, (floorY - p.y) / Math.max(20, wPixH)));
+      state.t1.dSliceY = Math.round(frac * state.t1.dHeight * 10) / 10;
+      const lbl = document.getElementById('lbl-t1-dy');
+      if (lbl) lbl.textContent = fmt(state.t1.dSliceY, 2) + ' m';
+    }
+
+    function handleDragT5Hole(p) {
+      const floorY = ch - 44;
+      const maxPixH = ch - 112;
+      const frac = Math.max(0.06, Math.min(0.94, (floorY - p.y) / maxPixH));
+      state.t5.holeY1 = Math.round(frac * state.t5.tankH * 20) / 20;
+      const lbl = document.getElementById('lbl-t5-hy1');
+      if (lbl) lbl.textContent = fmt(state.t5.holeY1, 2) + ' m';
+    }
+
+    // =========================================================================
+    // 5. FUNGSI RENDERING MASING-MASING TAB & SUB-MENU (KONTRAS HITAM PEKAT)
+    // =========================================================================
+
+    // -------------------------------------------------------------------------
+    // TAB 1 RENDERING (1A: Tekanan Hidrostatik | 1B: Manometer & Barometer | 1C: Bendungan)
+    // -------------------------------------------------------------------------
+    function renderTab1() {
+      const sub = state.t1.sub;
+      const telEl = document.getElementById('telemetryStrip');
+
+      if (sub === 'hydrostatic') {
+        const { hViewMode, hDepth, hRho, hFluidName, hHasAtm } = state.t1;
+        const P0 = hHasAtm ? P0_ATM : 0;
+        const Pgauge = hRho * G * hDepth;
+        const Pabs = P0 + Pgauge;
+
+        if (telEl) {
+          telEl.innerHTML = `
+            <div class="telemetry-chip" style="border-left-color:var(--sem-amber)">
+              <div class="telemetry-label">Kedalaman Vertikal (h)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-amber)">${fmt(hDepth, 2)} m</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+              <div class="telemetry-label">Tekanan Hidrostatik (P<sub>gauge</sub>)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(Pgauge / 1000, 2)} kPa</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-red)">
+              <div class="telemetry-label">Tekanan Mutlak (P)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-red)">${fmt(Pabs / 1000, 2)} kPa</div>
+            </div>
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Fluida Aktif</div>
+              <div class="telemetry-value">${hFluidName} (${hRho.toLocaleString('id-ID')} kg/m³)</div>
+            </div>
+          `;
+        }
+
+        let flFill = 'rgba(29, 99, 184, 0.22)';
+        let flLine = '#1D63B8';
+        if (hRho === 13600) { flFill = 'rgba(100, 116, 139, 0.38)'; flLine = '#334155'; }
+        else if (hRho === 1260 || hRho === 806) { flFill = 'rgba(194, 103, 5, 0.22)'; flLine = '#C26705'; }
+
+        const surfY = 82;
+        const botY = ch - 52;
+        const fracH = hDepth / 10.0;
+        const probeY = surfY + fracH * (botY - surfY);
+
+        if (hViewMode === 'parcel') {
+          drawCanvasTopBanner([
+            { color: '#C26705', text: 'Seret Sensor Vertikal / Atur Kedalaman h' },
+            { color: '#0B0F19', text: 'Kesetimbangan Parsel Fluida: ∑F = P·A − P₀·A − M·g = 0' }
+          ]);
+
+          const tankX = cw * 0.13;
+          const tankW = cw * 0.38;
+          ctx.fillStyle = flFill;
+          ctx.fillRect(tankX, surfY, tankW, botY - surfY);
+
+          ctx.strokeStyle = flLine;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(tankX, surfY);
+          ctx.lineTo(tankX + tankW, surfY);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#0B0F19';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(tankX, surfY - 18);
+          ctx.lineTo(tankX, botY);
+          ctx.lineTo(tankX + tankW, botY);
+          ctx.lineTo(tankX + tankW, surfY - 18);
+          ctx.stroke();
+
+          // Skala kedalaman 0m .. 10m di kiri tangki (Hitam Pekat)
+          const scaleX = tankX - 14;
+          ctx.strokeStyle = '#0B0F19';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(scaleX, surfY);
+          ctx.lineTo(scaleX, botY);
+          ctx.stroke();
+          for (let m = 0; m <= 10; m += 2) {
+            const yt = surfY + (m / 10) * (botY - surfY);
+            ctx.beginPath();
+            ctx.moveTo(scaleX - 4, yt);
+            ctx.lineTo(scaleX + 4, yt);
+            ctx.stroke();
+            ctx.fillStyle = '#0B0F19';
+            ctx.font = '700 11px monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(`${m}m`, scaleX - 7, yt + 3.5);
+          }
+
+          // Balok Parsel Fluida Imajiner luas A dari permukaan hingga kedalaman h
+          const parcelW = tankW * 0.34;
+          const parcelX = tankX + tankW * 0.32;
+          const parcelH = Math.max(4, probeY - surfY);
+
+          ctx.save();
+          ctx.fillStyle = 'rgba(194, 103, 5, 0.25)';
+          ctx.strokeStyle = '#C26705';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 3]);
+          ctx.fillRect(parcelX, surfY, parcelW, parcelH);
+          ctx.strokeRect(parcelX, surfY, parcelW, parcelH);
+          ctx.restore();
+
+          // Vektor gaya pada parsel (P0·A ke bawah, Mg ke bawah, P·A ke atas)
+          const midPX = parcelX + parcelW / 2;
+          if (hHasAtm) {
+            drawArrow(midPX, surfY - 26, midPX, surfY, '#C26705', 3, 8);
+            drawLabelPill('P₀·A (Atmosfer)', midPX, surfY - 34, { color: '#C26705', border: '#C26705', font: '700 10.5px sans-serif' });
+          }
+
+          if (hDepth > 0.4) {
+            const cyParcel = surfY + parcelH * 0.5;
+            const lenMg = Math.min(46, 15 + hDepth * 3.0);
+            drawArrow(midPX - 12, cyParcel, midPX - 12, cyParcel + lenMg, '#C83E2B', 2.8, 8);
+            drawLabelPill('M·g = ρ·A·h·g', parcelX - 8, cyParcel + 8, { align: 'right', color: '#C83E2B', border: '#C83E2B', font: '700 10.5px sans-serif' });
+          }
+
+          const lenUp = Math.min(58, 18 + (Pabs / 250000) * 40);
+          drawArrow(midPX + 10, probeY + lenUp, midPX + 10, probeY, '#18794E', 3.4, 9);
+          drawLabelPill(`P·A (${fmt(Pabs / 1000, 1)} kPa)`, midPX + 10, probeY + lenUp + 12, { color: '#18794E', border: '#18794E', font: '800 10.5px sans-serif' });
+
+          // Sensor kedalaman di sisi kanan tangki
+          const probeX = tankX + tankW * 0.85;
+          ctx.fillStyle = '#C26705';
+          ctx.strokeStyle = '#0B0F19';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(probeX, probeY, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // GRAFIK TEKANAN MUTLAK (P) VS KEDALAMAN (h) DI SISI KANAN KANVAS (KONTRAS HITAM PEKAT)
+          const gX = cw * 0.56;
+          const gW = cw * 0.40;
+          const gY = 48;
+          const gH = ch - 60;
+
+          ctx.fillStyle = '#FAF6E8';
+          ctx.strokeStyle = '#C9C1A6';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(gX, gY, gW, gH, 9);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#0B0F19';
+          ctx.font = '800 11.5px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Grafik Tekanan Mutlak (P) vs Kedalaman (h)', gX + gW / 2, gY + 17);
+
+          const axL = gX + 42;
+          const axR = gX + gW - 18;
+          const axT = surfY;       // Sejajar dengan permukaan air tangki
+          const axB = botY;        // Sejajar dengan dasar tangki
+
+          // Sumbu Y (Kedalaman h dalam meter) & Sumbu X (Tekanan Mutlak P dalam kPa)
+          ctx.strokeStyle = '#0B0F19';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(axL, axT);
+          ctx.lineTo(axL, axB);
+          ctx.lineTo(axR, axB);
+          ctx.stroke();
+
+          // Skala Adaptif Sumbu X (kPa)
+          const maxP_kPa = Math.max(250, Math.ceil((P0 + hRho * G * 10) / 1000 / 50) * 50);
+          const xTicks = 4;
+          for (let i = 0; i <= xTicks; i++) {
+            const pVal = (maxP_kPa / xTicks) * i;
+            const xt = axL + (i / xTicks) * (axR - axL);
+            ctx.strokeStyle = '#DCD4B8';
+            ctx.lineWidth = 1;
+            if (i > 0) {
+              ctx.beginPath();
+              ctx.moveTo(xt, axT);
+              ctx.lineTo(xt, axB);
+              ctx.stroke();
+            }
+            ctx.strokeStyle = '#0B0F19';
+            ctx.beginPath();
+            ctx.moveTo(xt, axB);
+            ctx.lineTo(xt, axB + 4);
+            ctx.stroke();
+
+            ctx.fillStyle = '#0B0F19';
+            ctx.font = '700 10px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${Math.round(pVal)}`, xt, axB + 15);
+          }
+
+          // Label Sumbu X
+          ctx.fillStyle = '#0B0F19';
+          ctx.font = '800 10.5px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Tekanan Mutlak P (kPa)', (axL + axR) / 2, axB + 29);
+
+          // Skala Sumbu Y (h: 0m - 10m)
+          for (let m = 0; m <= 10; m += 2) {
+            const yt = axT + (m / 10) * (axB - axT);
+            ctx.strokeStyle = '#DCD4B8';
+            ctx.lineWidth = 1;
+            if (m > 0 && m < 10) {
+              ctx.beginPath();
+              ctx.moveTo(axL, yt);
+              ctx.lineTo(axR, yt);
+              ctx.stroke();
+            }
+            ctx.strokeStyle = '#0B0F19';
+            ctx.beginPath();
+            ctx.moveTo(axL - 4, yt);
+            ctx.lineTo(axL, yt);
+            ctx.stroke();
+
+            ctx.fillStyle = '#0B0F19';
+            ctx.font = '700 10px monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(`${m}`, axL - 7, yt + 3.5);
+          }
+
+          // Label Sumbu Y vertikal
+          ctx.save();
+          ctx.translate(gX + 13, (axT + axB) / 2);
+          ctx.rotate(-Math.PI / 2);
+          ctx.fillStyle = '#0B0F19';
+          ctx.font = '800 10.5px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Kedalaman h (m)', 0, 0);
+          ctx.restore();
+
+          // Garis Linear P(h) = P0 + ρgh
+          const P0_kPa = P0 / 1000;
+          const P10_kPa = (P0 + hRho * G * 10) / 1000;
+          const xAt0 = axL + (P0_kPa / maxP_kPa) * (axR - axL);
+          const xAt10 = axL + (P10_kPa / maxP_kPa) * (axR - axL);
+
+          ctx.strokeStyle = '#C83E2B';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(xAt0, axT);
+          ctx.lineTo(xAt10, axB);
+          ctx.stroke();
+
+          // Titik Potong P0 pada h = 0
+          ctx.fillStyle = '#1D63B8';
+          ctx.beginPath();
+          ctx.arc(xAt0, axT, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0B0F19';
+          ctx.font = '800 10px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText(`P₀=${fmt(P0_kPa, 1)}`, Math.min(axR - 48, xAt0 + 6), axT - 6);
+
+          // Proyeksi Garis Putus-Putus dari Sensor Tangki ke Grafik
+          const curGX = axL + ((Pabs / 1000) / maxP_kPa) * (axR - axL);
+          const curGY = axT + fracH * (axB - axT);
+
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = '#C26705';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(probeX, probeY);
+          ctx.lineTo(curGX, curGY);
+          ctx.lineTo(curGX, axB);
+          ctx.stroke();
+          ctx.restore();
+
+          // Titik Koordinat Aktif
+          ctx.fillStyle = '#C26705';
+          ctx.strokeStyle = '#0B0F19';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(curGX, curGY, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          drawLabelPill(`(${fmt(Pabs / 1000, 1)} kPa, ${fmt(hDepth, 1)} m)`, curGX, curGY - 16, {
+            color: '#0B0F19',
+            border: '#C26705',
+            font: '800 10px monospace'
+          });
+        } else {
+          // Mode Paradoks Hidrostatik: 3 Bentuk Wadah Berbeda
+          drawCanvasTopBanner([
+            { color: '#C26705', text: 'Garis Isobar Horizontal: Tekanan Sama pada Kedalaman h Sama' },
+            { color: '#C83E2B', text: `P₁ = P₂ = P₃ = ${fmt(Pabs / 1000, 2)} kPa` }
+          ]);
+
+          const baseH = 24;
+          const v1X = cw * 0.14, v1W = cw * 0.16;
+          const v2BotX = cw * 0.43, v2BotW = cw * 0.10, v2Flare = 42;
+          const v3BotX = cw * 0.68, v3TopX = cw * 0.78, v3W = 28;
+
+          ctx.fillStyle = flFill;
+          ctx.fillRect(v1X, botY, (v3BotX + v3W) - v1X, baseH);
+          ctx.fillRect(v1X, surfY, v1W, botY - surfY);
+
+          ctx.beginPath();
+          ctx.moveTo(v2BotX - v2Flare, surfY);
+          ctx.lineTo(v2BotX + v2BotW + v2Flare, surfY);
+          ctx.lineTo(v2BotX + v2BotW, botY);
+          ctx.lineTo(v2BotX, botY);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(v3TopX, surfY);
+          ctx.lineTo(v3TopX + v3W, surfY);
+          ctx.lineTo(v3BotX + v3W, botY);
+          ctx.lineTo(v3BotX, botY);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = flLine;
+          ctx.lineWidth = 2.4;
+          [[v1X, v1X + v1W], [v2BotX - v2Flare, v2BotX + v2BotW + v2Flare], [v3TopX, v3TopX + v3W]].forEach(([a, b]) => {
+            ctx.beginPath();
+            ctx.moveTo(a, surfY);
+            ctx.lineTo(b, surfY);
+            ctx.stroke();
+          });
+
+          const rimY = surfY - 16;
+          ctx.strokeStyle = '#0B0F19';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(v1X, rimY);
+          ctx.lineTo(v1X, botY + baseH);
+          ctx.lineTo(v3BotX + v3W, botY + baseH);
+          ctx.lineTo(v3TopX + v3W, rimY);
+
+          ctx.moveTo(v1X + v1W, rimY);
+          ctx.lineTo(v1X + v1W, botY);
+          ctx.lineTo(v2BotX, botY);
+          ctx.lineTo(v2BotX - v2Flare, rimY);
+
+          ctx.moveTo(v2BotX + v2BotW + v2Flare, rimY);
+          ctx.lineTo(v2BotX + v2BotW, botY);
+          ctx.lineTo(v3BotX, botY);
+          ctx.lineTo(v3TopX, rimY);
+          ctx.stroke();
+
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.strokeStyle = '#C26705';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(v1X - 24, probeY);
+          ctx.lineTo(v3TopX + v3W + 24, probeY);
+          ctx.stroke();
+          ctx.restore();
+
+          const ptsX = [
+            v1X + v1W / 2,
+            v2BotX + v2BotW / 2,
+            v3TopX + (v3BotX - v3TopX) * fracH + v3W / 2
+          ];
+          ptsX.forEach((px) => {
+            ctx.fillStyle = '#C26705';
+            ctx.strokeStyle = '#0B0F19';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(px, probeY, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+
+          drawLabelPill(`h = ${fmt(hDepth, 1)} m`, v1X - 16, probeY, { align: 'right', color: '#C26705', border: '#C26705' });
+          drawLabelPill('Silinder Lurus', v1X + v1W / 2, botY + baseH + 15, { font: '700 10.5px sans-serif' });
+          drawLabelPill('Corong Lebar', v2BotX + v2BotW / 2, botY + baseH + 15, { font: '700 10.5px sans-serif' });
+          drawLabelPill('Tabung Miring', v3BotX + v3W / 2, botY + baseH + 15, { font: '700 10.5px sans-serif' });
+        }
+      } else if (sub === 'manometer') {
+        const dev = state.t1.mDevice;
+
+        if (dev === 'manometer') {
+          const { mPgas, mFluidRho } = state.t1;
+          const PgasPa = mPgas * 1000;
+          const Pgauge = PgasPa - P0_ATM;
+          const hMeters = Pgauge / (mFluidRho * G);
+
+          if (telEl) {
+            telEl.innerHTML = `
+              <div class="telemetry-chip" style="border-left-color:var(--sem-red)">
+                <div class="telemetry-label">Tekanan Mutlak Gas (P<sub>gas</sub>)</div>
+                <div class="telemetry-value mono" style="color:var(--sem-red)">${fmt(mPgas, 2)} kPa</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:var(--sem-amber)">
+                <div class="telemetry-label">Tekanan Terukur (P<sub>gauge</sub>)</div>
+                <div class="telemetry-value mono" style="color:var(--sem-amber)">${Pgauge >= 0 ? '+' : ''}${fmt(Pgauge / 1000, 2)} kPa</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+                <div class="telemetry-label">Selisih Tinggi Kolom (h)</div>
+                <div class="telemetry-value mono" style="color:var(--sem-blue)">${hMeters >= 0 ? '+' : ''}${fmt(hMeters * 100, 2)} cm</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:var(--sem-teal)">
+                <div class="telemetry-label">Kesetimbangan Referensi</div>
+                <div class="telemetry-value">P<sub>A</sub> = P<sub>B</sub> = ${fmt(Math.max(PgasPa, P0_ATM) / 1000, 2)} kPa</div>
+              </div>
+            `;
+          }
+
+          drawCanvasTopBanner([
+            { color: '#C83E2B', text: `P_gas = ${fmt(mPgas, 1)} kPa` },
+            { color: '#C26705', text: `P_A = P_B (Kesetimbangan Horizontal)` },
+            { color: '#1D63B8', text: `P_0 = 101,3 kPa (Atmosfer)` }
+          ]);
+
+          const bulbX = cw * 0.21;
+          const bulbY = ch * 0.46;
+          const bulbR = 54;
+
+          const uLeftX = cw * 0.50;
+          const uRightX = cw * 0.74;
+          const uTopY = 74;
+          const uBotY = ch - 44;
+          const tubeR = 14;
+
+          const gasCol = Pgauge > 200 ? 'rgba(200, 62, 43, 0.22)' : (Pgauge < -200 ? 'rgba(29, 99, 184, 0.18)' : 'rgba(15, 118, 110, 0.18)');
+          ctx.fillStyle = gasCol;
+          ctx.beginPath();
+          ctx.arc(bulbX, bulbY, bulbR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillRect(bulbX + bulbR - 4, bulbY - 11, (uLeftX - tubeR) - (bulbX + bulbR) + 6, 22);
+
+          const midY = (uTopY + uBotY) * 0.54;
+          const maxShift = (uBotY - uTopY) * 0.34;
+          const normShift = Math.max(-1, Math.min(1, Pgauge / 34000));
+          const shiftPix = normShift * maxShift;
+
+          const leftMeniscusY = midY + shiftPix;
+          const rightMeniscusY = midY - shiftPix;
+
+          const flCol = mFluidRho === 13600 ? 'rgba(100, 116, 139, 0.55)' : 'rgba(29, 99, 184, 0.32)';
+          ctx.fillStyle = flCol;
+          ctx.fillRect(uLeftX - tubeR, leftMeniscusY, tubeR * 2, uBotY - leftMeniscusY);
+          ctx.fillRect(uRightX - tubeR, rightMeniscusY, tubeR * 2, uBotY - rightMeniscusY);
+          ctx.fillRect(uLeftX - tubeR, uBotY - 22, (uRightX - uLeftX) + tubeR * 2, 22);
+
+          ctx.strokeStyle = '#0B0F19';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(bulbX, bulbY, bulbR, -0.2, Math.PI * 2 - 0.2);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(bulbX + bulbR * Math.cos(-0.2), bulbY - 11);
+          ctx.lineTo(uLeftX - tubeR, bulbY - 11);
+          ctx.lineTo(uLeftX - tubeR, uBotY);
+          ctx.lineTo(uRightX + tubeR, uBotY);
+          ctx.lineTo(uRightX + tubeR, uTopY);
+
+          ctx.moveTo(bulbX + bulbR * Math.cos(0.2), bulbY + 11);
+          ctx.lineTo(uLeftX - tubeR, bulbY + 11);
+
+          ctx.moveTo(uLeftX + tubeR, uTopY + 26);
+          ctx.lineTo(uLeftX + tubeR, uBotY - 22);
+          ctx.lineTo(uRightX - tubeR, uBotY - 22);
+          ctx.lineTo(uRightX - tubeR, uTopY);
+          ctx.stroke();
+
+          const refY = Math.max(leftMeniscusY, rightMeniscusY);
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = '#C26705';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(uLeftX - tubeR - 18, refY);
+          ctx.lineTo(uRightX + tubeR + 24, refY);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = '#C26705';
+          ctx.beginPath();
+          ctx.arc(uLeftX, refY, 5.5, 0, Math.PI * 2);
+          ctx.arc(uRightX, refY, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          drawLabelPill('A', uLeftX - tubeR - 22, refY, { align: 'right', color: '#C26705', border: '#C26705', font: '800 11px sans-serif' });
+          drawLabelPill('B (P_A = P_B)', uRightX + tubeR + 12, refY, { align: 'left', color: '#C26705', border: '#C26705', font: '800 10.5px sans-serif' });
+
+          if (Math.abs(shiftPix) > 6) {
+            const highY = Math.min(leftMeniscusY, rightMeniscusY);
+            const arrowX = Pgauge > 0 ? uRightX + tubeR + 18 : uLeftX - tubeR - 18;
+            drawArrow(arrowX, refY, arrowX, highY, '#1D63B8', 2.4, 7);
+            drawArrow(arrowX, highY, arrowX, refY, '#1D63B8', 2.4, 7);
+            drawLabelPill(`h = ${fmt(Math.abs(hMeters) * 100, 1)} cm`, arrowX + (Pgauge > 0 ? 10 : -10), (refY + highY) / 2, {
+              align: Pgauge > 0 ? 'left' : 'right',
+              color: '#1D63B8',
+              border: '#1D63B8'
+            });
+          }
+
+          drawLabelPill(`Gas: ${fmt(mPgas, 1)} kPa`, bulbX, bulbY, { color: '#C83E2B', border: '#C83E2B' });
+          drawLabelPill('Terbuka (P₀ = 101,3 kPa)', uRightX, uTopY - 14, { font: '700 10.5px sans-serif' });
+        } else {
+          // BAROMETER TORRICELLI
+          const { bPatm, bFluidRho } = state.t1;
+          const PatmPa = bPatm * 1000;
+          const hCol = PatmPa / (bFluidRho * G);
+          const isMercury = bFluidRho === 13600;
+
+          if (telEl) {
+            telEl.innerHTML = `
+              <div class="telemetry-chip" style="border-left-color:var(--sem-amber)">
+                <div class="telemetry-label">Tekanan Atmosfer (P<sub>0</sub>)</div>
+                <div class="telemetry-value mono" style="color:var(--sem-amber)">${fmt(bPatm, 2)} kPa (${fmt(bPatm / 101.3, 3)} atm)</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+                <div class="telemetry-label">Tinggi Kolom Fluida (h)</div>
+                <div class="telemetry-value mono" style="color:var(--sem-blue)">${isMercury ? fmt(hCol * 1000, 1) + ' mmHg (' + fmt(hCol, 3) + ' m)' : fmt(hCol, 2) + ' m H₂O'}</div>
+              </div>
+              <div class="telemetry-chip">
+                <div class="telemetry-label">Tekanan Puncak Tabung</div>
+                <div class="telemetry-value mono">0,00 kPa (Ruang Vakum)</div>
+              </div>
+              <div class="telemetry-chip">
+                <div class="telemetry-label">Fluida Barometer</div>
+                <div class="telemetry-value">${isMercury ? 'Raksa (13.600 kg/m³)' : 'Air Tawar (1.000 kg/m³)'}</div>
+              </div>
+            `;
+          }
+
+          drawCanvasTopBanner([
+            { color: '#C26705', text: `P_0 = ρ·g·h = ${fmt(bPatm, 1)} kPa` },
+            { color: '#1D63B8', text: `Tinggi Kolom h = ${isMercury ? fmt(hCol, 3) + ' m (Raksa)' : fmt(hCol, 2) + ' m (Air)'}` }
+          ]);
+
+          const dishX = cw * 0.30;
+          const dishW = cw * 0.36;
+          const dishBotY = ch - 38;
+          const dishSurfY = ch - 78;
+
+          const tubeX = dishX + dishW * 0.5;
+          const tubeR = 16;
+          const tubeTopY = 66;
+
+          const maxScaleM = isMercury ? 1.0 : 12.0;
+          const colPixH = (hCol / maxScaleM) * (dishSurfY - tubeTopY - 14);
+          const colTopY = dishSurfY - colPixH;
+
+          const flCol = isMercury ? 'rgba(100, 116, 139, 0.55)' : 'rgba(29, 99, 184, 0.32)';
+
+          ctx.fillStyle = flCol;
+          ctx.fillRect(dishX, dishSurfY, dishW, dishBotY - dishSurfY);
+          ctx.fillRect(tubeX - tubeR, colTopY, tubeR * 2, dishSurfY - colTopY);
+
+          ctx.strokeStyle = '#0B0F19';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(dishX, dishSurfY - 16);
+          ctx.lineTo(dishX, dishBotY);
+          ctx.lineTo(dishX + dishW, dishBotY);
+          ctx.lineTo(dishX + dishW, dishSurfY - 16);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(tubeX - tubeR, dishSurfY + 14);
+          ctx.lineTo(tubeX - tubeR, tubeTopY);
+          ctx.arc(tubeX, tubeTopY, tubeR, Math.PI, 0, false);
+          ctx.lineTo(tubeX + tubeR, dishSurfY + 14);
+          ctx.stroke();
+
+          ctx.fillStyle = '#C26705';
+          ctx.beginPath();
+          ctx.arc(tubeX, dishSurfY, 5.5, 0, Math.PI * 2);
+          ctx.arc(dishX + dishW * 0.82, dishSurfY, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          drawLabelPill('Ruang Vakum (P = 0)', tubeX + tubeR + 14, tubeTopY + 14, { align: 'left', font: '700 10.5px sans-serif' });
+          drawLabelPill(`h = ${isMercury ? fmt(hCol, 3) + ' m' : fmt(hCol, 2) + ' m'}`, tubeX - tubeR - 14, (colTopY + dishSurfY) / 2, { align: 'right', color: '#1D63B8', border: '#1D63B8' });
+          drawLabelPill('A', tubeX, dishSurfY + 18, { color: '#C26705', border: '#C26705', font: '800 10.5px sans-serif' });
+          drawLabelPill('B (P₀)', dishX + dishW * 0.82, dishSurfY - 16, { color: '#C26705', border: '#C26705', font: '800 10.5px sans-serif' });
+        }
+      } else {
+        // 1C: GAYA PADA BENDUNGAN
+        const { dHeight, dWidth, dRho, dSliceY, dTrapezoid } = state.t1;
+        const F_total = 0.5 * dRho * G * dWidth * dHeight * dHeight;
+        const P_avg = 0.5 * dRho * G * dHeight;
+        const P_bot = dRho * G * dHeight;
+        const y_cp = dHeight / 3.0;
+
+        const sliceDepth = Math.max(0, dHeight - dSliceY);
+        const P_slice = dRho * G * sliceDepth;
+
+        if (telEl) {
+          telEl.innerHTML = `
+            <div class="telemetry-chip" style="border-left-color:var(--sem-red)">
+              <div class="telemetry-label">Gaya Resultan Total (F = ½ρgwH²)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-red)">${fmt(F_total / 1e6, 2)} MN (${fmt(F_total / 1000, 0)} kN)</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-red)">
+              <div class="telemetry-label">Titik Tangkap Gaya (y<sub>cp</sub> = ⅓H)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-red)">${fmt(y_cp, 2)} m dari dasar</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-amber)">
+              <div class="telemetry-label">Tekanan Pias y = ${fmt(dSliceY, 1)} m</div>
+              <div class="telemetry-value mono" style="color:var(--sem-amber)">${fmt(P_slice / 1000, 2)} kPa (h = ${fmt(sliceDepth, 1)} m)</div>
+            </div>
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Tekanan Rata-Rata vs Dasar</div>
+              <div class="telemetry-value mono">${fmt(P_avg / 1000, 1)} vs ${fmt(P_bot / 1000, 1)} kPa</div>
+            </div>
+          `;
+        }
+
+        drawCanvasTopBanner([
+          { color: '#1D63B8', text: `Tinggi Air H = ${fmt(dHeight, 1)} m | Lebar w = ${fmt(dWidth, 1)} m` },
+          { color: '#C26705', text: 'Sorotan Emas: Pias Horizontal dy' },
+          { color: '#C83E2B', text: `Resultan F = ${fmt(F_total / 1e6, 2)} MN pada y = ⅓H` }
+        ]);
+
+        const floorY = ch - 44;
+        const maxWaterH = ch - 110;
+        const wPixH = (dHeight / 20.0) * maxWaterH;
+        const waterTopY = floorY - wPixH;
+
+        const wallX = cw * 0.56;
+        const lakeLeftX = cw * 0.12;
+
+        ctx.fillStyle = '#E2D9BE';
+        ctx.fillRect(cw * 0.08, floorY, cw * 0.84, 18);
+
+        ctx.fillStyle = 'rgba(29, 99, 184, 0.22)';
+        ctx.fillRect(lakeLeftX, waterTopY, wallX - lakeLeftX, wPixH);
+
+        ctx.strokeStyle = '#1D63B8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(lakeLeftX, waterTopY);
+        ctx.lineTo(wallX, waterTopY);
+        ctx.stroke();
+
+        const damTopY = floorY - maxWaterH - 12;
+        const topThick = 34;
+        const botThick = dTrapezoid ? 115 : 34;
+
+        ctx.fillStyle = '#CBD5E1';
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(wallX, damTopY);
+        ctx.lineTo(wallX + topThick, damTopY);
+        ctx.lineTo(wallX + botThick, floorY);
+        ctx.lineTo(wallX, floorY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(wallX, damTopY);
+        ctx.lineTo(wallX + 26, damTopY - 14);
+        ctx.lineTo(wallX + topThick + 26, damTopY - 14);
+        ctx.lineTo(wallX + topThick, damTopY);
+        ctx.stroke();
+        drawLabelPill(`Lebar w = ${fmt(dWidth, 0)} m`, wallX + topThick + 34, damTopY - 10, { align: 'left', font: '700 10.5px sans-serif' });
+
+        const maxTriW = Math.min(135, (dHeight / 20.0) * 125 + 28);
+        ctx.fillStyle = 'rgba(200, 62, 43, 0.14)';
+        ctx.strokeStyle = '#C83E2B';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(wallX, waterTopY);
+        ctx.lineTo(wallX, floorY);
+        ctx.lineTo(wallX - maxTriW, floorY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        const steps = 6;
+        for (let i = 1; i <= steps; i++) {
+          const frac = i / steps;
+          const ay = waterTopY + frac * wPixH;
+          const alen = frac * maxTriW;
+          if (alen > 10) {
+            drawArrow(wallX - alen, ay, wallX - 2, ay, 'rgba(200, 62, 43, 0.78)', 1.8, 6);
+          }
+        }
+
+        const slicePixY = floorY - (dSliceY / Math.max(0.1, dHeight)) * wPixH;
+        ctx.fillStyle = 'rgba(194, 103, 5, 0.45)';
+        ctx.strokeStyle = '#C26705';
+        ctx.lineWidth = 2;
+        ctx.fillRect(lakeLeftX, slicePixY - 4, wallX - lakeLeftX, 8);
+        ctx.strokeRect(lakeLeftX, slicePixY - 4, wallX - lakeLeftX, 8);
+
+        drawLabelPill(`Pias y = ${fmt(dSliceY, 1)} m (P = ${fmt(P_slice / 1000, 1)} kPa)`, lakeLeftX + 8, slicePixY - 14, {
+          align: 'left',
+          color: '#C26705',
+          border: '#C26705',
+          font: '800 10.5px sans-serif'
+        });
+
+        const yCpPix = floorY - wPixH / 3.0;
+        const resLen = Math.min(115, 42 + (F_total / 98e6) * 70);
+        drawArrow(wallX + 6, yCpPix, wallX + 6 + resLen, yCpPix, '#C83E2B', 4.2, 11);
+        drawLabelPill(`F = ${fmt(F_total / 1e6, 2)} MN (y = ⅓H)`, wallX + 12 + resLen, yCpPix, {
+          align: 'left',
+          color: '#C83E2B',
+          border: '#C83E2B',
+          font: '800 11px sans-serif'
+        });
+
+        drawLabelPill(`H = ${fmt(dHeight, 1)} m`, lakeLeftX - 8, (waterTopY + floorY) / 2, {
+          align: 'right',
+          color: '#1D63B8',
+          border: '#1D63B8'
+        });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // TAB 2 RENDERING: HUKUM PASCAL
+    // -------------------------------------------------------------------------
+    function renderTab2(dt) {
+      if (!state.paused) {
+        state.t2.progress += (state.t2.targetProgress - state.t2.progress) * Math.min(1, dt * 7);
+        if (state.t2.pulse > 0) state.t2.pulse = Math.max(0, state.t2.pulse - dt * 1.1);
+      }
+
+      const { F1, r1, r2, dx1Max, progress } = state.t2;
+      const A1 = Math.PI * (r1 / 100) * (r1 / 100);
+      const A2 = Math.PI * (r2 / 100) * (r2 / 100);
+      const ratio = A2 / A1;
+      const dP = F1 / A1;
+      const F2 = F1 * ratio;
+      const dx1 = progress * dx1Max;
+      const dx2 = dx1 / ratio;
+      const W1 = F1 * (dx1 / 100);
+      const W2 = F2 * (dx2 / 100);
+
+      const telEl = document.getElementById('telemetryStrip');
+      if (telEl) {
+        telEl.innerHTML = `
+          <div class="telemetry-chip" style="border-left-color:var(--sem-red)">
+            <div class="telemetry-label">Tekanan Transmisi (ΔP)</div>
+            <div class="telemetry-value mono" style="color:var(--sem-red)">${fmt(dP / 1000, 2)} kPa</div>
+          </div>
+          <div class="telemetry-chip" style="border-left-color:var(--sem-green)">
+            <div class="telemetry-label">Gaya Keluaran (F₂)</div>
+            <div class="telemetry-value mono" style="color:var(--sem-green)">${fmt(F2, 0)} N (${fmt(ratio, 1)}×)</div>
+          </div>
+          <div class="telemetry-chip">
+            <div class="telemetry-label">Perpindahan (Δx₁ vs Δx₂)</div>
+            <div class="telemetry-value mono">${fmt(dx1, 1)} cm vs ${fmt(dx2, 2)} cm</div>
+          </div>
+          <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+            <div class="telemetry-label">Kekekalan Usaha (W₁ = W₂)</div>
+            <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(W1, 1)} J = ${fmt(W2, 1)} J</div>
+          </div>
+        `;
+      }
+
+      drawCanvasTopBanner([
+        { color: '#C26705', text: `Gaya Input F₁ = ${F1} N` },
+        { color: '#C83E2B', text: `Tekanan Merata ΔP = ${fmt(dP / 1000, 1)} kPa` },
+        { color: '#18794E', text: `Gaya Angkat F₂ = ${fmt(F2, 0)} N` }
+      ]);
+
+      const c1X = cw * 0.23;
+      const c2X = cw * 0.55;
+      const hw1 = Math.max(18, r1 * 3.8);
+      const hw2 = Math.max(46, r2 * 2.8);
+
+      const topY = 104;
+      const innerBaseY = ch - 94;
+      const outerBaseY = ch - 44;
+
+      const move1Pix = progress * 92;
+      const move2Pix = move1Pix * Math.max(0.14, 1 / Math.sqrt(ratio));
+
+      const p1Y = topY + 26 + move1Pix;
+      const p2Y = topY + 76 - move2Pix;
+
+      ctx.fillStyle = 'rgba(29, 99, 184, 0.24)';
+      ctx.beginPath();
+      ctx.moveTo(c1X - hw1, p1Y);
+      ctx.lineTo(c1X + hw1, p1Y);
+      ctx.lineTo(c1X + hw1, innerBaseY);
+      ctx.lineTo(c2X - hw2, innerBaseY);
+      ctx.lineTo(c2X - hw2, p2Y);
+      ctx.lineTo(c2X + hw2, p2Y);
+      ctx.lineTo(c2X + hw2, outerBaseY);
+      ctx.lineTo(c1X - hw1, outerBaseY);
+      ctx.closePath();
+      ctx.fill();
+
+      if (state.t2.pulse > 0) {
+        ctx.fillStyle = `rgba(200, 62, 43, ${state.t2.pulse * 0.20})`;
+        ctx.fill();
+      }
+
+      drawArrow(c1X - hw1, (p1Y + outerBaseY) * 0.5, c1X - hw1 - 16, (p1Y + outerBaseY) * 0.5, '#C83E2B', 2, 6);
+      drawArrow(c2X + hw2, (p2Y + outerBaseY) * 0.5, c2X + hw2 + 16, (p2Y + outerBaseY) * 0.5, '#C83E2B', 2, 6);
+      drawArrow((c1X + c2X) * 0.5, outerBaseY, (c1X + c2X) * 0.5, outerBaseY + 15, '#C83E2B', 2, 6);
+
+      ctx.strokeStyle = '#0B0F19';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(c1X - hw1, topY);
+      ctx.lineTo(c1X - hw1, outerBaseY);
+      ctx.lineTo(c2X + hw2, outerBaseY);
+      ctx.lineTo(c2X + hw2, topY);
+
+      ctx.moveTo(c1X + hw1, topY);
+      ctx.lineTo(c1X + hw1, innerBaseY);
+      ctx.lineTo(c2X - hw2, innerBaseY);
+      ctx.lineTo(c2X - hw2, topY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(c1X - hw1 + 1.5, p1Y - 12, hw1 * 2 - 3, 12);
+      ctx.fillRect(c1X - 4, p1Y - 32, 8, 20);
+
+      ctx.fillRect(c2X - hw2 + 1.5, p2Y - 12, hw2 * 2 - 3, 12);
+      ctx.fillRect(c2X - 7, p2Y - 28, 14, 16);
+
+      const platW = hw2 * 1.75;
+      ctx.fillStyle = '#0B0F19';
+      ctx.fillRect(c2X - platW / 2, p2Y - 34, platW, 6);
+
+      const carW = platW * 0.78;
+      const carX = c2X - carW / 2;
+      const carBaseY = p2Y - 34;
+      ctx.fillStyle = '#C83E2B';
+      ctx.beginPath();
+      ctx.roundRect(carX, carBaseY - 22, carW, 16, 6);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(carX + carW * 0.18, carBaseY - 34, carW * 0.62, 14, 5);
+      ctx.fill();
+      ctx.fillStyle = '#0B0F19';
+      ctx.beginPath();
+      ctx.arc(carX + carW * 0.22, carBaseY - 5, 6, 0, Math.PI * 2);
+      ctx.arc(carX + carW * 0.78, carBaseY - 5, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      const lenF1 = 22 + (F1 / 2000) * 30;
+      drawArrow(c1X, p1Y - 34 - lenF1, c1X, p1Y - 34, '#C26705', 3.4, 9);
+      drawLabelPill(`F₁ = ${F1} N`, c1X, p1Y - 44 - lenF1, { color: '#C26705', border: '#C26705' });
+
+      const lenF2 = Math.min(72, 26 + (F2 / 60000) * 46);
+      drawArrow(c2X, p2Y + 8 + lenF2, c2X, p2Y + 4, '#18794E', 3.8, 10);
+      drawLabelPill(`F₂ = ${fmt(F2, 0)} N`, c2X, p2Y + 20 + lenF2, { color: '#18794E', border: '#18794E' });
+
+      const pX = cw * 0.76;
+      const pW = cw * 0.21;
+      const pY = 52;
+      const pH = ch - 68;
+
+      ctx.fillStyle = '#FAF6E8';
+      ctx.strokeStyle = '#C9C1A6';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(pX, pY, pW, pH, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0B0F19';
+      ctx.font = '800 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Kekekalan Usaha', pX + pW / 2, pY + 18);
+
+      const drawPair = (title, yb, v1, v2, c1, c2, l1, l2) => {
+        ctx.fillStyle = '#0B0F19';
+        ctx.font = '700 10px sans-serif';
+        ctx.fillText(title, pX + pW / 2, yb - 44);
+        const mx = Math.max(v1, v2, 0.001);
+        const h1 = Math.max(5, (v1 / mx) * 36);
+        const h2 = Math.max(5, (v2 / mx) * 36);
+        const bw = Math.min(22, pW * 0.22);
+
+        ctx.fillStyle = c1;
+        ctx.fillRect(pX + pW * 0.30 - bw / 2, yb - h1, bw, h1);
+        ctx.fillStyle = c2;
+        ctx.fillRect(pX + pW * 0.70 - bw / 2, yb - h2, bw, h2);
+
+        ctx.fillStyle = '#0B0F19';
+        ctx.font = '700 10px monospace';
+        ctx.fillText(l1, pX + pW * 0.30, yb + 12);
+        ctx.fillText(l2, pX + pW * 0.70, yb + 12);
+      };
+
+      drawPair('Gaya (F₁ vs F₂)', pY + 84, F1, F2, '#C26705', '#18794E', 'F₁', 'F₂');
+      drawPair('Jarak (Δx₁ vs Δx₂)', pY + 164, dx1, dx2, '#C26705', '#18794E', 'Δx₁', 'Δx₂');
+      drawPair('Usaha (W₁ = W₂)', pY + 244, Math.max(1, W1), Math.max(1, W2), '#1D63B8', '#1D63B8', 'W₁', 'W₂');
+    }
+
+    // -------------------------------------------------------------------------
+    // TAB 3 RENDERING: HUKUM ARCHIMEDES (3 MODE: BEBAS | MAHKOTA | GUNUNG ES)
+    // -------------------------------------------------------------------------
+    function renderTab3(dt) {
+      const m = state.t3.mode;
+      const telEl = document.getElementById('telemetryStrip');
+
+      if (m === 'free') {
+        const { rhoObj, volLiters, rhoFluid } = state.t3;
+        const Vtot = volLiters / 1000;
+        const Fg = rhoObj * Vtot * G;
+
+        let fracSub = 1.0;
+        let statusStr = 'Tenggelam di Dasar';
+        let statusCol = '#C83E2B';
+        if (rhoObj < rhoFluid) {
+          fracSub = rhoObj / rhoFluid;
+          statusStr = `Mengapung (${fmt(fracSub * 100, 1)}% tercelup)`;
+          statusCol = '#18794E';
+        } else if (rhoObj === rhoFluid) {
+          statusStr = 'Melayang Setimbang (100%)';
+          statusCol = '#1D63B8';
+        }
+
+        const Vcelup = Vtot * fracSub;
+        const B = rhoFluid * G * Vcelup;
+
+        if (telEl) {
+          telEl.innerHTML = `
+            <div class="telemetry-chip" style="border-left-color:var(--sem-red)">
+              <div class="telemetry-label">Gaya Berat Benda (F<sub>g</sub>)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-red)">${fmt(Fg, 2)} N</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-green)">
+              <div class="telemetry-label">Gaya Apung (B = ρ<sub>f</sub>·g·V<sub>celup</sub>)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-green)">${fmt(B, 2)} N</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+              <div class="telemetry-label">Fluida Tumpah (V<sub>celup</sub>)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(Vcelup * 1000, 2)} L (${fmt(B, 2)} N)</div>
+            </div>
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Status Kesetimbangan</div>
+              <div class="telemetry-value" style="color:${statusCol}">${statusStr}</div>
+            </div>
+          `;
+        }
+
+        drawCanvasTopBanner([
+          { color: '#C83E2B', text: `Berat Fg = ${fmt(Fg, 2)} N` },
+          { color: '#18794E', text: `Gaya Apung B = ${fmt(B, 2)} N` },
+          { color: '#1D63B8', text: `Berat Fluida Tumpah = ${fmt(B, 2)} N` }
+        ]);
+
+        const tankX = cw * 0.14;
+        const tankW = cw * 0.42;
+        const tankTop = 64;
+        const tankBot = ch - 42;
+        const spoutY = 128;
+
+        ctx.fillStyle = 'rgba(29, 99, 184, 0.22)';
+        ctx.fillRect(tankX, spoutY, tankW, tankBot - spoutY);
+
+        ctx.strokeStyle = '#1D63B8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(tankX, spoutY);
+        ctx.lineTo(tankX + tankW + 24, spoutY);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(tankX, tankTop);
+        ctx.lineTo(tankX, tankBot);
+        ctx.lineTo(tankX + tankW, tankBot);
+        ctx.lineTo(tankX + tankW, spoutY + 8);
+        ctx.lineTo(tankX + tankW + 24, spoutY + 14);
+        ctx.moveTo(tankX + tankW, spoutY - 8);
+        ctx.lineTo(tankX + tankW, tankTop);
+        ctx.stroke();
+
+        const bSize = 62 + (volLiters / 5.0) * 38;
+        const bx = tankX + tankW * 0.46 - bSize / 2;
+
+        let targetTopY;
+        if (rhoObj < rhoFluid) targetTopY = spoutY - bSize * (1 - fracSub);
+        else if (rhoObj === rhoFluid) targetTopY = spoutY + (tankBot - spoutY - bSize) * 0.42;
+        else targetTopY = tankBot - bSize;
+
+        if (state.t3.blockY === null) state.t3.blockY = targetTopY;
+        if (!state.paused) {
+          state.t3.blockY += (targetTopY - state.t3.blockY) * Math.min(1, dt * 6);
+        }
+        const by = state.t3.blockY;
+
+        ctx.fillStyle = rhoObj < 1000 ? '#C26705' : (rhoObj === 1000 ? '#1D63B8' : '#334155');
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bSize, bSize, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFDF7';
+        ctx.font = '800 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`ρ = ${rhoObj}`, bx + bSize / 2, by + bSize / 2 + 4);
+
+        const cx = bx + bSize / 2;
+        const cy = by + bSize / 2;
+        const lenFg = Math.min(100, 24 + Fg * 0.65);
+        const lenB = Math.min(100, 24 + B * 0.65);
+
+        drawArrow(cx - 8, cy, cx - 8, cy + lenFg, '#C83E2B', 3.5, 9);
+        drawLabelPill(`Fg = ${fmt(Fg, 1)} N`, cx - 14, cy + lenFg + 12, { align: 'right', color: '#C83E2B', border: '#C83E2B' });
+
+        drawArrow(cx + 8, cy, cx + 8, cy - lenB, '#18794E', 3.5, 9);
+        drawLabelPill(`B = ${fmt(B, 1)} N`, cx + 14, cy - lenB - 12, { align: 'left', color: '#18794E', border: '#18794E' });
+
+        const cupX = cw * 0.69;
+        const cupW = cw * 0.16;
+        const cupTop = spoutY + 34;
+        const cupBot = tankBot - 28;
+        const cupH = cupBot - cupTop;
+
+        if (Vcelup > 0) {
+          ctx.strokeStyle = 'rgba(29, 99, 184, 0.58)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(tankX + tankW + 24, spoutY + 8);
+          ctx.quadraticCurveTo(cupX + cupW * 0.35, spoutY + 12, cupX + cupW * 0.35, cupBot - 4);
+          ctx.stroke();
+        }
+
+        const fillH = Math.min(cupH - 6, (Vcelup / 0.005) * (cupH - 12));
+        ctx.fillStyle = 'rgba(29, 99, 184, 0.34)';
+        ctx.fillRect(cupX, cupBot - fillH, cupW, fillH);
+
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cupX, cupTop);
+        ctx.lineTo(cupX, cupBot);
+        ctx.lineTo(cupX + cupW, cupBot);
+        ctx.lineTo(cupX + cupW, cupTop);
+        ctx.stroke();
+
+        ctx.fillStyle = '#FAF6E8';
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(cupX - 10, cupBot + 2, cupW + 20, 26, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1D63B8';
+        ctx.font = '800 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Tumpah: ${fmt(B, 2)} N`, cupX + cupW / 2, cupBot + 19);
+        drawLabelPill(`V_tumpah = ${fmt(Vcelup * 1000, 2)} L`, cupX + cupW / 2, cupTop - 16, { color: '#1D63B8', border: '#1D63B8' });
+      } else if (m === 'crown') {
+        if (!state.paused) {
+          const tgt = state.t3.crownSubmerged ? 1.0 : 0.0;
+          state.t3.crownAnim += (tgt - state.t3.crownAnim) * Math.min(1, dt * 7);
+        }
+
+        const massCrown = 0.80;
+        const Fg = massCrown * G;
+        let rhoC = 19300;
+        let crownLabel = 'Emas Murni (19.300 kg/m³)';
+        if (state.t3.crownType === 'fake') { rhoC = 7840; crownLabel = 'Campuran / Berongga (7.840 kg/m³)'; }
+        else if (state.t3.crownType === 'silver') { rhoC = 10500; crownLabel = 'Perak Murni (10.500 kg/m³)'; }
+
+        const Vc = massCrown / rhoC;
+        const B = 1000 * G * Vc * state.t3.crownAnim;
+        const T_read = Fg - B;
+
+        if (telEl) {
+          telEl.innerHTML = `
+            <div class="telemetry-chip" style="border-left-color:var(--sem-red)">
+              <div class="telemetry-label">Berat di Udara (T₁ = F<sub>g</sub>)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-red)">${fmt(Fg, 2)} N</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-amber)">
+              <div class="telemetry-label">Timbangan (T₂ = F<sub>g</sub> − B)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-amber)">${fmt(T_read, 2)} N</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-green)">
+              <div class="telemetry-label">Gaya Apung Air (B)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-green)">${fmt(B, 2)} N</div>
+            </div>
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Massa Jenis Terukur (ρ<sub>c</sub>)</div>
+              <div class="telemetry-value mono">${rhoC.toLocaleString('id-ID')} kg/m³</div>
+            </div>
+          `;
+        }
+
+        drawCanvasTopBanner([
+          { color: '#C83E2B', text: `Berat di Udara T₁ = ${fmt(Fg, 2)} N` },
+          { color: '#18794E', text: `Gaya Apung B = ${fmt(B, 2)} N` },
+          { color: '#C26705', text: `Timbangan T₂ = ${fmt(T_read, 2)} N` }
+        ]);
+
+        const cx = cw * 0.48;
+        const scaleTopY = 58;
+        const scaleBotY = 106;
+        const waterSurfY = 212;
+        const tankBotY = ch - 38;
+
+        const tx = cx - 95;
+        const tw = 190;
+        ctx.fillStyle = 'rgba(29, 99, 184, 0.22)';
+        ctx.fillRect(tx, waterSurfY, tw, tankBotY - waterSurfY);
+        ctx.strokeStyle = '#1D63B8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(tx, waterSurfY);
+        ctx.lineTo(tx + tw, waterSurfY);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(tx, waterSurfY - 22);
+        ctx.lineTo(tx, tankBotY);
+        ctx.lineTo(tx + tw, tankBotY);
+        ctx.lineTo(tx + tw, waterSurfY - 22);
+        ctx.stroke();
+
+        ctx.fillStyle = '#FAF6E8';
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(cx - 56, scaleTopY, 112, scaleBotY - scaleTopY, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0B0F19';
+        ctx.font = '800 13px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`T = ${fmt(T_read, 2)} N`, cx, (scaleTopY + scaleBotY) / 2 + 5);
+
+        const crownY = 154 + state.t3.crownAnim * 124;
+
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, scaleBotY);
+        ctx.lineTo(cx, crownY - 20);
+        ctx.stroke();
+
+        ctx.fillStyle = '#C26705';
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 28, crownY + 14);
+        ctx.lineTo(cx - 34, crownY - 16);
+        ctx.lineTo(cx - 14, crownY - 2);
+        ctx.lineTo(cx, crownY - 20);
+        ctx.lineTo(cx + 14, crownY - 2);
+        ctx.lineTo(cx + 34, crownY - 16);
+        ctx.lineTo(cx + 28, crownY + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        drawArrow(cx, crownY + 16, cx, crownY + 62, '#C83E2B', 3.4, 9);
+        drawLabelPill(`Fg = ${fmt(Fg, 2)} N`, cx - 44, crownY + 46, { align: 'right', color: '#C83E2B', border: '#C83E2B' });
+
+        drawArrow(cx - 12, crownY - 20, cx - 12, crownY - 62, '#C26705', 3.2, 8);
+        drawLabelPill(`T = ${fmt(T_read, 2)} N`, cx - 44, crownY - 46, { align: 'right', color: '#C26705', border: '#C26705' });
+
+        if (B > 0.05) {
+          const lenB = Math.min(54, 18 + B * 35);
+          drawArrow(cx + 14, crownY - 16, cx + 14, crownY - 16 - lenB, '#18794E', 3.2, 8);
+          drawLabelPill(`B = ${fmt(B, 2)} N`, cx + 44, crownY - 34, { align: 'left', color: '#18794E', border: '#18794E' });
+        }
+
+        drawLabelPill(crownLabel, cx, tankBotY + 14, { font: '800 10.5px sans-serif' });
+      } else {
+        const rhoIce = 917;
+        const rhoSea = state.t3.iceBergFluid;
+        const subRatio = rhoIce / rhoSea;
+        const aboveRatio = 1 - subRatio;
+
+        if (telEl) {
+          telEl.innerHTML = `
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Massa Jenis Es (ρ<sub>es</sub>)</div>
+              <div class="telemetry-value mono">917 kg/m³</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+              <div class="telemetry-label">Volume di Bawah Permukaan</div>
+              <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(subRatio * 100, 1)}% V<sub>total</sub></div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-amber)">
+              <div class="telemetry-label">Puncak Terlihat di Atas Air</div>
+              <div class="telemetry-value mono" style="color:var(--sem-amber)">${fmt(aboveRatio * 100, 1)}% V<sub>total</sub></div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-green)">
+              <div class="telemetry-label">Kesetimbangan Gaya</div>
+              <div class="telemetry-value" style="color:var(--sem-green)">B = F<sub>g</sub> (Setimbang)</div>
+            </div>
+          `;
+        }
+
+        drawCanvasTopBanner([
+          { color: '#C26705', text: `Terlihat di Atas: ${fmt(aboveRatio * 100, 1)}%` },
+          { color: '#1D63B8', text: `Tercelup di Bawah: ${fmt(subRatio * 100, 1)}%` },
+          { color: '#18794E', text: 'Gaya Apung B = Berat Es Fg' }
+        ]);
+
+        const seaY = 148;
+        const botY = ch - 36;
+        const cx = cw * 0.48;
+
+        ctx.fillStyle = 'rgba(29, 99, 184, 0.25)';
+        ctx.fillRect(20, seaY, cw - 40, botY - seaY);
+        ctx.strokeStyle = '#1D63B8';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(20, seaY);
+        ctx.lineTo(cw - 20, seaY);
+        ctx.stroke();
+
+        const topTipY = seaY - 34;
+        const keelBotY = seaY + 188;
+        ctx.fillStyle = '#F8FAFC';
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 28, seaY);
+        ctx.lineTo(cx - 10, topTipY);
+        ctx.lineTo(cx + 18, topTipY + 8);
+        ctx.lineTo(cx + 34, seaY);
+        ctx.lineTo(cx + 96, seaY + 74);
+        ctx.lineTo(cx + 58, keelBotY);
+        ctx.lineTo(cx - 64, keelBotY - 12);
+        ctx.lineTo(cx - 88, seaY + 66);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#1D63B8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(cx - 32, seaY);
+        ctx.lineTo(cx + 38, seaY);
+        ctx.stroke();
+
+        drawArrow(cx - 12, seaY + 70, cx - 12, seaY + 145, '#C83E2B', 3.6, 9);
+        drawLabelPill('Fg (Berat Gunung Es)', cx - 22, seaY + 132, { align: 'right', color: '#C83E2B', border: '#C83E2B' });
+
+        drawArrow(cx + 12, seaY + 70, cx + 12, seaY - 5, '#18794E', 3.6, 9);
+        drawLabelPill('B (Gaya Apung)', cx + 22, seaY + 24, { align: 'left', color: '#18794E', border: '#18794E' });
+
+        drawLabelPill(`Puncak Terlihat (${fmt(aboveRatio * 100, 1)}%)`, cx + 52, topTipY + 10, { align: 'left', color: '#C26705', border: '#C26705' });
+        drawLabelPill(`Volume Tercelup (${fmt(subRatio * 100, 1)}%)`, cx + 105, seaY + 115, { align: 'left', color: '#1D63B8', border: '#1D63B8' });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // TAB 4 RENDERING: PERSAMAAN KONTINUITAS (PIPA & SEMPROTAN SELANG)
+    // -------------------------------------------------------------------------
+    function renderTab4(dt) {
+      const m4 = state.t4.mode;
+      const telEl = document.getElementById('telemetryStrip');
+
+      if (m4 === 'pipe') {
+        const { Q, D1, D2 } = state.t4;
+        const Q_m3s = Q / 1000;
+        const A1 = Math.PI * Math.pow(D1 / 200, 2);
+        const A2 = Math.PI * Math.pow(D2 / 200, 2);
+        const v1 = Q_m3s / A1;
+        const v2 = Q_m3s / A2;
+
+        if (telEl) {
+          telEl.innerHTML = `
+            <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+              <div class="telemetry-label">Debit Konstan (Q = A·v)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(Q, 1)} L/s</div>
+            </div>
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Luas Penampang (A₁ vs A₂)</div>
+              <div class="telemetry-value mono">${fmt(A1 * 10000, 1)} cm² vs ${fmt(A2 * 10000, 1)} cm²</div>
+            </div>
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Kelajuan Lebar (v₁)</div>
+              <div class="telemetry-value mono">${fmt(v1, 2)} m/s</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+              <div class="telemetry-label">Kelajuan Sempit (v₂)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(v2, 2)} m/s</div>
+            </div>
+          `;
+        }
+
+        drawCanvasTopBanner([
+          { color: '#1D63B8', text: `Debit Konstan Q = ${fmt(Q, 1)} L/s` },
+          { color: '#C26705', text: 'Parsel Emas: Volume ΔV = A₁·Δx₁ = A₂·Δx₂ Tetap' },
+          { color: '#1D63B8', text: `v₂ = ${fmt(v2, 2)} m/s` }
+        ]);
+
+        const leftX = cw * 0.08;
+        const rightX = cw * 0.92;
+        const midY = ch * 0.52;
+
+        const r1Pix = 34 + ((D1 - 12) / 12) * 50;
+        const r2Pix = 16 + ((D2 - 5) / 7) * 28;
+
+        const getHalfH = (nx) => {
+          if (nx < 0.35) return r1Pix;
+          if (nx > 0.65) return r2Pix;
+          const t = (nx - 0.35) / 0.30;
+          const s = t * t * (3 - 2 * t);
+          return r1Pix + (r2Pix - r1Pix) * s;
+        };
+
+        ctx.fillStyle = 'rgba(29, 99, 184, 0.16)';
+        ctx.beginPath();
+        for (let i = 0; i <= 50; i++) {
+          const nx = i / 50;
+          const x = leftX + nx * (rightX - leftX);
+          if (i === 0) ctx.moveTo(x, midY - getHalfH(nx)); else ctx.lineTo(x, midY - getHalfH(nx));
+        }
+        for (let i = 50; i >= 0; i--) {
+          const nx = i / 50;
+          const x = leftX + nx * (rightX - leftX);
+          ctx.lineTo(x, midY + getHalfH(nx));
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        if (!state.paused) {
+          state.t4.slugPhase = (state.t4.slugPhase + dt * (Q / 40) * 0.22) % 1.0;
+        }
+        const sc = state.t4.slugPhase;
+        const rLocal = getHalfH(sc);
+        const halfW = Math.min(0.16, (0.065 * r1Pix * r1Pix) / (rLocal * rLocal));
+        const s0 = Math.max(0, sc - halfW);
+        const s1 = Math.min(1, sc + halfW);
+
+        if (s1 > s0) {
+          ctx.fillStyle = 'rgba(194, 103, 5, 0.36)';
+          ctx.beginPath();
+          for (let i = 0; i <= 16; i++) {
+            const nx = s0 + (i / 16) * (s1 - s0);
+            const x = leftX + nx * (rightX - leftX);
+            if (i === 0) ctx.moveTo(x, midY - getHalfH(nx)); else ctx.lineTo(x, midY - getHalfH(nx));
+          }
+          for (let i = 16; i >= 0; i--) {
+            const nx = s0 + (i / 16) * (s1 - s0);
+            const x = leftX + nx * (rightX - leftX);
+            ctx.lineTo(x, midY + getHalfH(nx));
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.strokeStyle = 'rgba(29, 99, 184, 0.38)';
+        ctx.lineWidth = 1.3;
+        [-0.68, -0.34, 0, 0.34, 0.68].forEach(lane => {
+          ctx.beginPath();
+          for (let i = 0; i <= 40; i++) {
+            const nx = i / 40;
+            const x = leftX + nx * (rightX - leftX);
+            const y = midY + lane * getHalfH(nx);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        });
+
+        state.t4.particles.forEach(p => {
+          if (!state.paused) {
+            const rh = getHalfH(p.x);
+            p.x += 0.13 * (Q / 40) * ((r1Pix * r1Pix) / (rh * rh)) * dt;
+            if (p.x > 1) p.x -= 1;
+          }
+          const px = leftX + p.x * (rightX - leftX);
+          const py = midY + (p.lane / 1.75) * getHalfH(p.x);
+          ctx.fillStyle = '#1D63B8';
+          ctx.beginPath();
+          ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        for (let i = 0; i <= 50; i++) {
+          const nx = i / 50;
+          const x = leftX + nx * (rightX - leftX);
+          if (i === 0) ctx.moveTo(x, midY - getHalfH(nx)); else ctx.lineTo(x, midY - getHalfH(nx));
+        }
+        ctx.stroke();
+        ctx.beginPath();
+        for (let i = 0; i <= 50; i++) {
+          const nx = i / 50;
+          const x = leftX + nx * (rightX - leftX);
+          if (i === 0) ctx.moveTo(x, midY + getHalfH(nx)); else ctx.lineTo(x, midY + getHalfH(nx));
+        }
+        ctx.stroke();
+
+        const x1 = leftX + (rightX - leftX) * 0.16;
+        const x2 = leftX + (rightX - leftX) * 0.78;
+        const len1 = Math.min(72, 22 + v1 * 12);
+        const len2 = Math.min(100, 26 + v2 * 6);
+
+        drawArrow(x1, midY, x1 + len1, midY, '#0B0F19', 3.4, 9);
+        drawLabelPill(`v₁ = ${fmt(v1, 2)} m/s`, x1 + len1 / 2, midY - r1Pix - 18);
+        drawLabelPill(`D₁ = ${D1} cm`, x1 + len1 / 2, midY + r1Pix + 18);
+
+        drawArrow(x2, midY, x2 + len2, midY, '#1D63B8', 3.8, 10);
+        drawLabelPill(`v₂ = ${fmt(v2, 2)} m/s`, x2 + len2 / 2, midY - r2Pix - 18, { color: '#1D63B8', border: '#1D63B8' });
+        drawLabelPill(`D₂ = ${D2} cm`, x2 + len2 / 2, midY + r2Pix + 18);
+      } else {
+        const { hoseQ, hoseNozzleD, hoseY0 } = state.t4;
+        const Q_m3s = hoseQ / 1000;
+        const D1_hose = 2.0;
+        const A1 = Math.PI * Math.pow(D1_hose / 200, 2);
+        const A2 = Math.PI * Math.pow(hoseNozzleD / 200, 2);
+        const v1 = Q_m3s / A1;
+        const v2 = Q_m3s / A2;
+        const tFall = Math.sqrt((2 * hoseY0) / G);
+        const rangeX = v2 * tFall;
+
+        if (telEl) {
+          telEl.innerHTML = `
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Kecepatan di Dalam Selang (v₁)</div>
+              <div class="telemetry-value mono">${fmt(v1, 2)} m/s</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+              <div class="telemetry-label">Kecepatan Keluar Nosel (v₂)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(v2, 2)} m/s</div>
+            </div>
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Waktu Jatuh Bebas (t)</div>
+              <div class="telemetry-value mono">${fmt(tFall, 2)} s</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-green)">
+              <div class="telemetry-label">Jangkauan Mendatar (x = v₂·t)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-green)">${fmt(rangeX, 2)} m</div>
+            </div>
+          `;
+        }
+
+        drawCanvasTopBanner([
+          { color: '#1D63B8', text: `Debit Q = ${fmt(hoseQ, 2)} L/s` },
+          { color: '#C26705', text: `Diameter Nosel D₂ = ${fmt(hoseNozzleD, 2)} cm` },
+          { color: '#18794E', text: `Jangkauan Pancaran x = ${fmt(rangeX, 2)} m` }
+        ]);
+
+        const groundY = ch - 44;
+        const maxH = ch - 120;
+        const nozY = groundY - (hoseY0 / 2.5) * maxH;
+        const nozX = cw * 0.24;
+
+        ctx.fillStyle = '#E2D9BE';
+        ctx.fillRect(20, groundY, cw - 40, 18);
+
+        ctx.fillStyle = '#18794E';
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(30, nozY - 12, nozX - 58, 24);
+        ctx.strokeRect(30, nozY - 12, nozX - 58, 24);
+
+        const nozHalfH = 3 + ((hoseNozzleD - 0.5) / 1.1) * 7;
+        ctx.fillStyle = '#C26705';
+        ctx.beginPath();
+        ctx.moveTo(nozX - 28, nozY - 12);
+        ctx.lineTo(nozX, nozY - nozHalfH);
+        ctx.lineTo(nozX, nozY + nozHalfH);
+        ctx.lineTo(nozX - 28, nozY + 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        const pixPerM = (cw * 0.66) / 15.0;
+        const hitX = Math.min(cw - 24, nozX + rangeX * pixPerM);
+
+        ctx.strokeStyle = '#1D63B8';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let i = 0; i <= 45; i++) {
+          const t = i / 45;
+          const px = nozX + t * (hitX - nozX);
+          const py = nozY + (t * t) * (groundY - nozY);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        const vLen = Math.min(90, 26 + v2 * 3.5);
+        drawArrow(nozX + 4, nozY, nozX + 4 + vLen, nozY, '#1D63B8', 3.4, 9);
+        drawLabelPill(`v₂ = ${fmt(v2, 2)} m/s`, nozX + 4 + vLen / 2, nozY - 22, { color: '#1D63B8', border: '#1D63B8' });
+        drawLabelPill(`y₀ = ${fmt(hoseY0, 1)} m`, nozX - 20, (nozY + groundY) / 2, { align: 'right' });
+        drawLabelPill(`x = ${fmt(rangeX, 2)} m`, hitX, groundY - 20, { color: '#18794E', border: '#18794E' });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // TAB 5 RENDERING: HUKUM BERNOULLI & APLIKASINYA (5 SUB-MENU)
+    // -------------------------------------------------------------------------
+    function renderTab5(dt) {
+      const sub = state.t5.sub;
+      const telEl = document.getElementById('telemetryStrip');
+
+      if (sub === 'venturi') {
+        const { v1, areaRatio, vRho } = state.t5;
+        const v2 = v1 / areaRatio;
+        const dP = 0.5 * vRho * (v2 * v2 - v1 * v1);
+        const dH = dP / (vRho * G);
+
+        if (telEl) {
+          telEl.innerHTML = `
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Kelajuan Lebar (v₁)</div>
+              <div class="telemetry-value mono">${fmt(v1, 2)} m/s</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+              <div class="telemetry-label">Kelajuan Leher Sempit (v₂)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(v2, 2)} m/s</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-red)">
+              <div class="telemetry-label">Beda Tekanan (P₁ − P₂)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-red)">${fmt(dP / 1000, 2)} kPa</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-green)">
+              <div class="telemetry-label">Selisih Kolom Manometer (Δh)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-green)">${fmt(dH * 100, 1)} cm</div>
+            </div>
+          `;
+        }
+
+        drawCanvasTopBanner([
+          { color: '#C83E2B', text: 'Bagian Lebar: v₁ Lambat → P₁ Tinggi' },
+          { color: '#1D63B8', text: 'Leher Sempit: v₂ Cepat → P₂ Rendah' }
+        ]);
+
+        const leftX = cw * 0.10;
+        const rightX = cw * 0.90;
+        const pipeY = ch - 74;
+        const r1 = 35;
+        const r2 = Math.max(14, r1 * Math.sqrt(areaRatio));
+
+        const getR = (nx) => {
+          if (nx < 0.30 || nx > 0.70) return r1;
+          const dist = Math.abs(nx - 0.50) / 0.20;
+          const s = dist * dist * (3 - 2 * dist);
+          return r2 + (r1 - r2) * s;
+        };
+
+        const grad = ctx.createLinearGradient(leftX, 0, rightX, 0);
+        grad.addColorStop(0.0, 'rgba(200, 62, 43, 0.24)');
+        grad.addColorStop(0.28, 'rgba(200, 62, 43, 0.24)');
+        grad.addColorStop(0.50, 'rgba(29, 99, 184, 0.28)');
+        grad.addColorStop(0.72, 'rgba(200, 62, 43, 0.24)');
+        grad.addColorStop(1.0, 'rgba(200, 62, 43, 0.24)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        for (let i = 0; i <= 50; i++) {
+          const nx = i / 50;
+          const x = leftX + nx * (rightX - leftX);
+          if (i === 0) ctx.moveTo(x, pipeY - getR(nx)); else ctx.lineTo(x, pipeY - getR(nx));
+        }
+        for (let i = 50; i >= 0; i--) {
+          const nx = i / 50;
+          const x = leftX + nx * (rightX - leftX);
+          ctx.lineTo(x, pipeY + getR(nx));
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        const tubes = [
+          { nx: 0.18, rHere: r1, colH: ch * 0.42, label: 'P₁ (Tinggi)', col: 'rgba(200, 62, 43, 0.35)', border: '#C83E2B' },
+          { nx: 0.50, rHere: r2, colH: Math.max(22, ch * 0.42 - Math.min(ch * 0.34, dH * 95)), label: 'P₂ (Rendah)', col: 'rgba(29, 99, 184, 0.38)', border: '#1D63B8' },
+          { nx: 0.82, rHere: r1, colH: ch * 0.41, label: 'P₃ (Tinggi)', col: 'rgba(200, 62, 43, 0.35)', border: '#C83E2B' }
+        ];
+
+        const topLimitY = 64;
+        tubes.forEach(t => {
+          const mx = leftX + t.nx * (rightX - leftX);
+          const basePipeTop = pipeY - t.rHere;
+          const tw = 16;
+
+          ctx.fillStyle = t.col;
+          ctx.fillRect(mx - tw / 2, basePipeTop - t.colH, tw, t.colH);
+
+          ctx.strokeStyle = '#0B0F19';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(mx - tw / 2, topLimitY);
+          ctx.lineTo(mx - tw / 2, basePipeTop);
+          ctx.moveTo(mx + tw / 2, topLimitY);
+          ctx.lineTo(mx + tw / 2, basePipeTop);
+          ctx.stroke();
+
+          drawLabelPill(t.label, mx, basePipeTop - t.colH - 14, { color: t.border, border: t.border, font: '800 10.5px sans-serif' });
+        });
+
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let i = 0; i <= 50; i++) {
+          const nx = i / 50;
+          const x = leftX + nx * (rightX - leftX);
+          if (i === 0) ctx.moveTo(x, pipeY - getR(nx)); else ctx.lineTo(x, pipeY - getR(nx));
+        }
+        ctx.stroke();
+        ctx.beginPath();
+        for (let i = 0; i <= 50; i++) {
+          const nx = i / 50;
+          const x = leftX + nx * (rightX - leftX);
+          if (i === 0) ctx.moveTo(x, pipeY + getR(nx)); else ctx.lineTo(x, pipeY + getR(nx));
+        }
+        ctx.stroke();
+
+        state.t4.particles.forEach(p => {
+          if (!state.paused) {
+            const rh = getR(p.x);
+            p.x += 0.14 * (v1 / 2.2) * ((r1 * r1) / (rh * rh)) * dt;
+            if (p.x > 1) p.x -= 1;
+          }
+          const px = leftX + p.x * (rightX - leftX);
+          const py = pipeY + (p.lane / 1.8) * getR(p.x);
+          ctx.fillStyle = '#1D63B8';
+          ctx.beginPath();
+          ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (sub === 'torricelli') {
+        const { tankH, holeY1, pressurized, tankP } = state.t5;
+        const hDepth = Math.max(0.1, tankH - holeY1);
+        const P_top = pressurized ? tankP * 1000 : P0_ATM;
+        const vExit = Math.sqrt(Math.max(0, (2 * (P_top - P0_ATM)) / 1000 + 2 * G * hDepth));
+        const tFall = Math.sqrt((2 * holeY1) / G);
+        const rangeX = vExit * tFall;
+
+        if (telEl) {
+          telEl.innerHTML = `
+            <div class="telemetry-chip" style="border-left-color:var(--sem-amber)">
+              <div class="telemetry-label">Kedalaman Lubang (h = y₂ − y₁)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-amber)">${fmt(hDepth, 2)} m</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+              <div class="telemetry-label">Kelajuan Pancar (v₁)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(vExit, 2)} m/s</div>
+            </div>
+            <div class="telemetry-chip" style="border-left-color:var(--sem-green)">
+              <div class="telemetry-label">Jangkauan Mendatar (x)</div>
+              <div class="telemetry-value mono" style="color:var(--sem-green)">${fmt(rangeX, 2)} m</div>
+            </div>
+            <div class="telemetry-chip">
+              <div class="telemetry-label">Kondisi Tangki</div>
+              <div class="telemetry-value">${pressurized ? 'Bertekanan P = ' + fmt(tankP, 1) + ' kPa' : 'Terbuka (Maks pada y₁ = ½·y₂)'}</div>
+            </div>
+          `;
+        }
+
+        drawCanvasTopBanner([
+          { color: '#18794E', text: pressurized ? `Tangki Bertekanan P = ${fmt(tankP, 1)} kPa` : 'Tangki Terbuka: Jangkauan Terjauh pada y₁ = ½·y₂' },
+          { color: '#C26705', text: 'Seret Titik Emas untuk Mengubah Ketinggian Lubang y₁' }
+        ]);
+
+        const floorY = ch - 44;
+        const maxPixH = ch - 112;
+        const tankX = cw * 0.12;
+        const tankW = cw * 0.18;
+
+        const wPixH = (tankH / 5.0) * maxPixH;
+        const wTopY = floorY - wPixH;
+        const holeX = tankX + tankW;
+
+        ctx.fillStyle = '#E2D9BE';
+        ctx.fillRect(cw * 0.06, floorY, cw * 0.88, 16);
+
+        ctx.fillStyle = 'rgba(29, 99, 184, 0.22)';
+        ctx.fillRect(tankX, wTopY, tankW, wPixH);
+        ctx.strokeStyle = '#1D63B8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(tankX, wTopY);
+        ctx.lineTo(holeX, wTopY);
+        ctx.stroke();
+
+        const rimTop = floorY - maxPixH - 12;
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(tankX, rimTop);
+        ctx.lineTo(tankX, floorY);
+        ctx.lineTo(holeX, floorY);
+        ctx.lineTo(holeX, rimTop);
+        if (pressurized) {
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(200, 62, 43, 0.14)';
+          ctx.fillRect(tankX, rimTop, tankW, wTopY - rimTop);
+        }
+        ctx.stroke();
+
+        const pixPerMeter = (cw * 0.56) / 6.5;
+
+        if (!pressurized) {
+          [0.25, 0.50, 0.75].forEach(f => {
+            const yfb = tankH * f;
+            const hy = floorY - (yfb / 5.0) * maxPixH;
+            const rx = 2 * Math.sqrt(yfb * (tankH - yfb));
+            const ex = holeX + rx * pixPerMeter;
+
+            ctx.save();
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = f === 0.50 ? 'rgba(24, 121, 78, 0.72)' : 'rgba(11, 15, 25, 0.35)';
+            ctx.lineWidth = f === 0.50 ? 2.5 : 1.6;
+            ctx.beginPath();
+            for (let i = 0; i <= 35; i++) {
+              const t = i / 35;
+              const px = holeX + t * (ex - holeX);
+              const py = hy + (t * t) * (floorY - hy);
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        const testY = floorY - (holeY1 / 5.0) * maxPixH;
+        const endTestX = Math.min(cw - 24, holeX + rangeX * pixPerMeter);
+
+        ctx.strokeStyle = '#1D63B8';
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const t = i / 40;
+          const px = holeX + t * (endTestX - holeX);
+          const py = testY + (t * t) * (floorY - testY);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = '#C26705';
+        ctx.strokeStyle = '#0B0F19';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(holeX, testY, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        drawLabelPill(`x = ${fmt(rangeX, 2)} m`, endTestX, floorY - 22, { color: '#18794E', border: '#18794E' });
+        drawLabelPill(`y₁ = ${fmt(holeY1, 1)} m`, tankX - 10, testY, { align: 'right', color: '#C26705', border: '#C26705' });
+      } else {
+        let speedKmh = 220;
+        let forceVal = 0;
+        let dragVal = 0;
+        let vTop = 0;
+        let vBot = 0;
+        let isStall = false;
+
+        if (sub === 'aircraft') {
+          speedKmh = state.t5.planeSpeed;
+          const v = speedKmh / 3.6;
+          const q = 0.5 * RHO_UDARA * v * v;
+          const aoa = state.t5.aoa;
+          isStall = aoa > 15;
+          const cl = isStall ? 0.55 : Math.max(0.05, 0.32 + (aoa / 15) * 1.15);
+          const cd = isStall ? 0.42 : 0.03 + Math.abs(aoa / 15) * 0.12;
+          const area = 16.0;
+          forceVal = q * area * cl;
+          dragVal = q * area * cd;
+          vTop = v * (isStall ? 0.92 : 1.14 + (aoa / 15) * 0.22);
+          vBot = v * (0.95 - (aoa / 15) * 0.05);
+
+          if (telEl) {
+            telEl.innerHTML = `
+              <div class="telemetry-chip" style="border-left-color:var(--sem-green)">
+                <div class="telemetry-label">Gaya Angkat (Lift)</div>
+                <div class="telemetry-value mono" style="color:var(--sem-green)">${fmt(forceVal, 0)} N</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:var(--sem-amber)">
+                <div class="telemetry-label">Hambatan Udara (Drag)</div>
+                <div class="telemetry-value mono" style="color:var(--sem-amber)">${fmt(dragVal, 0)} N</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+                <div class="telemetry-label">Udara Atas vs Bawah</div>
+                <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(vTop, 1)} vs ${fmt(vBot, 1)} m/s</div>
+              </div>
+              <div class="telemetry-chip">
+                <div class="telemetry-label">Status Aliran Udara</div>
+                <div class="telemetry-value" style="color:${isStall ? 'var(--sem-red)' : 'var(--sem-green)'}">${isStall ? 'STALL (Turbulen!)' : 'Laminar Stabil'}</div>
+              </div>
+            `;
+          }
+
+          drawCanvasTopBanner([
+            { color: '#1D63B8', text: 'Atas Sayap: v Cepat → P Rendah (Biru)' },
+            { color: '#C83E2B', text: 'Bawah Sayap: v Lambat → P Tinggi (Merah)' },
+            { color: '#18794E', text: `Lift = ${fmt(forceVal, 0)} N` }
+          ]);
+        } else if (sub === 'f1_front') {
+          speedKmh = state.t5.f1FrontSpeed;
+          const v = speedKmh / 3.6;
+          const q = 0.5 * RHO_UDARA * v * v;
+          const flap = state.t5.frontFlap;
+          const clDown = 1.15 + ((flap - 10) / 24) * 1.15;
+          const cd = 0.24 + ((flap - 10) / 24) * 0.26;
+          const area = 1.65;
+          forceVal = q * area * clDown;
+          dragVal = q * area * cd;
+          vBot = v * (1.28 + ((flap - 10) / 24) * 0.34);
+          vTop = v * 0.85;
+
+          if (telEl) {
+            telEl.innerHTML = `
+              <div class="telemetry-chip" style="border-left-color:var(--sem-red)">
+                <div class="telemetry-label">Downforce Depan F1</div>
+                <div class="telemetry-value mono" style="color:var(--sem-red)">${fmt(forceVal, 0)} N</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:var(--sem-amber)">
+                <div class="telemetry-label">Hambatan Udara (Drag)</div>
+                <div class="telemetry-value mono" style="color:var(--sem-amber)">${fmt(dragVal, 0)} N</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+                <div class="telemetry-label">Udara Atas vs Bawah</div>
+                <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(vTop, 1)} vs ${fmt(vBot, 1)} m/s</div>
+              </div>
+              <div class="telemetry-chip">
+                <div class="telemetry-label">Fenomena Aerodinamika</div>
+                <div class="telemetry-value">Ground Effect + Upwash</div>
+              </div>
+            `;
+          }
+
+          drawCanvasTopBanner([
+            { color: '#C83E2B', text: 'Atas Sayap F1: P Tinggi (Merah)' },
+            { color: '#1D63B8', text: 'Celah Bawah Aspal: v Cepat → P Rendah (Biru)' },
+            { color: '#C83E2B', text: `Downforce = ${fmt(forceVal, 0)} N` }
+          ]);
+        } else {
+          speedKmh = state.t5.f1RearSpeed;
+          const v = speedKmh / 3.6;
+          const q = 0.5 * RHO_UDARA * v * v;
+          const drs = state.t5.drsOpen;
+          const area = 1.15;
+          const clDown = drs ? 0.92 : 2.38;
+          const cd = drs ? 0.46 : 0.94;
+          forceVal = q * area * clDown;
+          dragVal = q * area * cd;
+          vBot = v * (drs ? 1.10 : 1.38);
+          vTop = v * (drs ? 0.96 : 0.81);
+
+          if (telEl) {
+            telEl.innerHTML = `
+              <div class="telemetry-chip" style="border-left-color:var(--sem-red)">
+                <div class="telemetry-label">Downforce Belakang F1</div>
+                <div class="telemetry-value mono" style="color:var(--sem-red)">${fmt(forceVal, 0)} N</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:var(--sem-amber)">
+                <div class="telemetry-label">Hambatan Udara (Drag)</div>
+                <div class="telemetry-value mono" style="color:var(--sem-amber)">${fmt(dragVal, 0)} N ${drs ? '(-51%)' : ''}</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:var(--sem-blue)">
+                <div class="telemetry-label">Udara Atas vs Bawah</div>
+                <div class="telemetry-value mono" style="color:var(--sem-blue)">${fmt(vTop, 1)} vs ${fmt(vBot, 1)} m/s</div>
+              </div>
+              <div class="telemetry-chip" style="border-left-color:${drs ? 'var(--sem-green)' : 'var(--sem-red)'}">
+                <div class="telemetry-label">Konfigurasi DRS</div>
+                <div class="telemetry-value" style="color:${drs ? 'var(--sem-green)' : 'var(--sem-red)'}">${drs ? 'DRS Terbuka (X-Mode)' : 'DRS Tertutup (Z-Mode)'}</div>
+              </div>
+            `;
+          }
+
+          drawCanvasTopBanner([
+            { color: drs ? '#18794E' : '#C83E2B', text: drs ? 'DRS Terbuka: Celah Udara Dibuka → Drag Berkurang' : 'DRS Tertutup: Upwash Curam → Downforce Maksimum' },
+            { color: '#C83E2B', text: `Downforce = ${fmt(forceVal, 0)} N` }
+          ]);
+        }
+
+        const cx = cw * 0.45;
+        const cy = sub === 'f1_front' ? ch * 0.56 : ch * 0.50;
+        const chord = Math.min(236, cw * 0.34);
+        const trackY = ch - 40;
+
+        if (sub === 'f1_front') {
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(0, trackY, cw, ch - trackY);
+          const dashOff = (state.elapsed * (speedKmh / 3.6) * 5) % 56;
+          ctx.strokeStyle = '#FFFDF7';
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash([24, 32]);
+          ctx.lineDashOffset = dashOff;
+          ctx.beginPath();
+          ctx.moveTo(0, trackY + 14);
+          ctx.lineTo(cw, trackY + 14);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        const topZoneCol = sub === 'aircraft' ? 'rgba(29, 99, 184, 0.20)' : 'rgba(200, 62, 43, 0.18)';
+        const botZoneCol = sub === 'aircraft' ? 'rgba(200, 62, 43, 0.18)' : 'rgba(29, 99, 184, 0.22)';
+
+        const gTop = ctx.createRadialGradient(cx, cy - 22, 8, cx, cy - 35, chord * 0.62);
+        gTop.addColorStop(0, topZoneCol);
+        gTop.addColorStop(1, 'rgba(255,253,247,0)');
+        ctx.fillStyle = gTop;
+        ctx.fillRect(cx - chord * 0.7, 48, chord * 1.4, cy - 48);
+
+        const gBot = ctx.createRadialGradient(cx, cy + 22, 8, cx, cy + 35, chord * 0.62);
+        gBot.addColorStop(0, botZoneCol);
+        gBot.addColorStop(1, 'rgba(255,253,247,0)');
+        ctx.fillStyle = gBot;
+        ctx.fillRect(cx - chord * 0.7, cy, chord * 1.4, trackY - cy);
+
+        const numLines = 8;
+        const flowOffset = (state.elapsed * (speedKmh / 3.6) * 2.8) % 50;
+
+        for (let i = 0; i < numLines; i++) {
+          const rel = i - (numLines - 1) / 2;
+          const baseY = cy + rel * 26;
+          if (baseY < 54 || baseY > trackY - 6) continue;
+
+          ctx.strokeStyle = 'rgba(29, 99, 184, 0.48)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+
+          for (let s = 0; s <= 48; s++) {
+            const x = (s / 48) * cw;
+            const dx = x - cx;
+            const gauss = Math.exp(-(dx * dx) / (chord * chord * 0.36));
+            let yOff = 0;
+            let wake = 0;
+
+            if (sub === 'aircraft') {
+              const aoa = state.t5.aoa;
+              yOff = -gauss * (12 + aoa * 1.1) * Math.exp(-Math.abs(rel) * 0.35);
+              if (dx > 0) {
+                wake = Math.min(1, dx / chord) * (10 + aoa * 1.3) * Math.exp(-Math.abs(rel) * 0.3);
+                if (isStall && rel < 0) wake += Math.sin(dx * 0.14 - state.elapsed * 12) * 9;
+              }
+            } else if (sub === 'f1_front') {
+              const flapGain = 1 + ((state.t5.frontFlap - 10) / 24) * 0.75;
+              yOff = gauss * 14 * flapGain * Math.exp(-Math.abs(rel) * 0.35);
+              if (dx > 0) wake = -Math.min(1, dx / chord) * (24 * flapGain) * Math.exp(-Math.abs(rel) * 0.3);
+            } else {
+              const drsFactor = state.t5.drsOpen ? 0.22 : 1.0;
+              yOff = gauss * 16 * drsFactor * Math.exp(-Math.abs(rel) * 0.35);
+              if (dx > 0) wake = -Math.min(1, dx / chord) * (32 * drsFactor) * Math.exp(-Math.abs(rel) * 0.3);
+            }
+
+            const py = Math.max(52, Math.min(trackY - 4, baseY + yOff + wake));
+            if (s === 0) ctx.moveTo(x, py); else ctx.lineTo(x, py);
+          }
+          ctx.stroke();
+
+          for (let k = 0; k < 4; k++) {
+            const px = ((k * (cw / 4)) + flowOffset * 4) % cw;
+            const dx = px - cx;
+            const gauss = Math.exp(-(dx * dx) / (chord * chord * 0.36));
+            let yOff = 0;
+            let wake = 0;
+            if (sub === 'aircraft') {
+              const aoa = state.t5.aoa;
+              yOff = -gauss * (12 + aoa * 1.1) * Math.exp(-Math.abs(rel) * 0.35);
+              if (dx > 0) wake = Math.min(1, dx / chord) * (10 + aoa * 1.3) * Math.exp(-Math.abs(rel) * 0.3);
+            } else if (sub === 'f1_front') {
+              const flapGain = 1 + ((state.t5.frontFlap - 10) / 24) * 0.75;
+              yOff = gauss * 14 * flapGain * Math.exp(-Math.abs(rel) * 0.35);
+              if (dx > 0) wake = -Math.min(1, dx / chord) * (24 * flapGain) * Math.exp(-Math.abs(rel) * 0.3);
+            } else {
+              const drsFactor = state.t5.drsOpen ? 0.22 : 1.0;
+              yOff = gauss * 16 * drsFactor * Math.exp(-Math.abs(rel) * 0.35);
+              if (dx > 0) wake = -Math.min(1, dx / chord) * (32 * drsFactor) * Math.exp(-Math.abs(rel) * 0.3);
+            }
+            const py = Math.max(52, Math.min(trackY - 4, baseY + yOff + wake));
+            ctx.fillStyle = '#1D63B8';
+            ctx.beginPath();
+            ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (sub === 'aircraft') {
+          ctx.rotate((-state.t5.aoa * Math.PI) / 180);
+          ctx.fillStyle = '#0B0F19';
+          ctx.beginPath();
+          ctx.moveTo(-chord * 0.45, 4);
+          ctx.bezierCurveTo(-chord * 0.42, -32, chord * 0.05, -26, chord * 0.54, 2);
+          ctx.bezierCurveTo(chord * 0.10, 12, -chord * 0.35, 15, -chord * 0.45, 4);
+          ctx.closePath();
+          ctx.fill();
+        } else if (sub === 'f1_front') {
+          ctx.fillStyle = '#0B0F19';
+          ctx.beginPath();
+          ctx.moveTo(-chord * 0.46, 6);
+          ctx.bezierCurveTo(-chord * 0.20, 2, chord * 0.05, 4, chord * 0.14, 14);
+          ctx.bezierCurveTo(-chord * 0.08, 26, -chord * 0.36, 22, -chord * 0.46, 6);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.save();
+          ctx.translate(chord * 0.08, -2);
+          ctx.rotate((-state.t5.frontFlap * Math.PI) / 180);
+          ctx.fillStyle = '#C83E2B';
+          ctx.beginPath();
+          ctx.moveTo(-6, -3);
+          ctx.lineTo(chord * 0.42, -2);
+          ctx.lineTo(chord * 0.42, 7);
+          ctx.lineTo(-6, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#0B0F19';
+          ctx.beginPath();
+          ctx.moveTo(-chord * 0.44, -12);
+          ctx.bezierCurveTo(-chord * 0.14, -4, chord * 0.04, 2, chord * 0.15, 10);
+          ctx.bezierCurveTo(-chord * 0.06, 24, -chord * 0.35, 12, -chord * 0.44, -12);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.save();
+          ctx.translate(chord * 0.10, -14);
+          ctx.rotate(state.t5.drsOpen ? 0.04 : -0.66);
+          ctx.fillStyle = state.t5.drsOpen ? '#18794E' : '#C83E2B';
+          ctx.beginPath();
+          ctx.moveTo(-8, -4);
+          ctx.lineTo(chord * 0.38, -2);
+          ctx.lineTo(chord * 0.38, 7);
+          ctx.lineTo(-8, 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        const mainLen = Math.min(80, 28 + (forceVal / 6000) * 50);
+        const dragLen = Math.min(76, 22 + (dragVal / 2000) * 48);
+
+        if (sub === 'aircraft') {
+          drawArrow(cx, cy - 16, cx, cy - 16 - mainLen, '#18794E', 4, 10);
+          drawLabelPill(`Lift = ${fmt(forceVal, 0)} N`, cx, cy - 28 - mainLen, { color: '#18794E', border: '#18794E' });
+        } else {
+          drawArrow(cx, cy + 18, cx, cy + 18 + mainLen, '#C83E2B', 4, 10);
+          drawLabelPill(`Downforce = ${fmt(forceVal, 0)} N`, cx, cy + 30 + mainLen, { color: '#C83E2B', border: '#C83E2B' });
+        }
+
+        drawArrow(cx + 26, cy, cx + 26 + dragLen, cy, '#C26705', 3.2, 9);
+        drawLabelPill(`Drag = ${fmt(dragVal, 0)} N`, cx + 34 + dragLen, cy - 16, { align: 'left', color: '#C26705', border: '#C26705' });
+      }
+    }
+
+    // =========================================================================
+    // 6. LOOP ANIMASI UTAMA
+    // =========================================================================
+    function animate(ts) {
+      if (!state.lastTime) state.lastTime = ts;
+      const dt = Math.min(0.05, (ts - state.lastTime) / 1000);
+      state.lastTime = ts;
+      if (!state.paused) state.elapsed += dt;
+
+      ctx.fillStyle = '#FFFDF7';
+      ctx.fillRect(0, 0, cw, ch);
+
+      ctx.strokeStyle = '#EFEAD8';
+      ctx.lineWidth = 1;
+      for (let gx = 40; gx < cw; gx += 40) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 44);
+        ctx.lineTo(gx, ch);
+        ctx.stroke();
+      }
+      for (let gy = 60; gy < ch; gy += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(cw, gy);
+        ctx.stroke();
+      }
+
+      if (state.mainTab === 0) renderTab1();
+      else if (state.mainTab === 1) renderTab2(dt);
+      else if (state.mainTab === 2) renderTab3(dt);
+      else if (state.mainTab === 3) renderTab4(dt);
+      else renderTab5(dt);
+
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      renderUI();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
